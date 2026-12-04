@@ -3,7 +3,7 @@
 <meta name="color-scheme" content="dark">
 
 <title>
-    {{ filled($title ?? null) ? $title.' - '.config('app.name', 'Laravel') : config('app.name', 'Laravel') }}
+    {{ filled($title ?? null) ? $title.' - '.config('devcraft.brand_name') : config('devcraft.brand_name') }}
 </title>
 
 <link rel="icon" href="/favicon.ico" sizes="any">

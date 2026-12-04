@@ -201,3 +201,64 @@ select:focus[data-flux-control] {
 .markdown-body table { @apply my-3 w-full border-collapse text-sm; }
 .markdown-body th, .markdown-body td { @apply border border-zinc-200 px-2 py-1 text-start dark:border-zinc-700; }
 .markdown-body hr { @apply my-4 border-zinc-200 dark:border-zinc-700; }
+
+/* ---- brand lockup (source .brand, .mark, .wordmark, .divider) --------------------------------------------------- */
+
+.dc-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--color-dc-text);
+    text-decoration: none;
+}
+
+.dc-brand:hover {
+    text-decoration: none;
+}
+
+.dc-brand:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: 2px;
+}
+
+.dc-mark {
+    flex: none;
+    width: 40px;
+    height: 27px;
+    filter: drop-shadow(0 0 4px rgba(34, 216, 95, 0.45));
+}
+
+.dc-wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.dc-wordmark-name {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.32em;
+}
+
+.dc-wordmark-product {
+    margin-top: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5em;
+    color: var(--color-dc-green);
+}
+
+.dc-brand-block {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+/* Split purple / green divider under the sidebar brand. */
+.dc-divider {
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-dc-purple-light) 0 50%, var(--color-dc-green) 50% 100%);
+    box-shadow: 0 0 8px rgba(34, 216, 95, 0.35);
+}
