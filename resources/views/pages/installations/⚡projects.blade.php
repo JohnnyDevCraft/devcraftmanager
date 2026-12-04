@@ -39,7 +39,7 @@ new #[Title('Projects')] class extends Component {
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         @forelse ($this->projects as $project)
             <a href="{{ route('projects.show', $project) }}" wire:navigate
-               class="rounded-xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-500">
+               class="dc-panel dc-panel-link block">
                 <flux:heading class="truncate">{{ $project->name }}</flux:heading>
                 <flux:text class="mt-1 line-clamp-2 text-xs">{{ $project->description ?? __('No description') }}</flux:text>
                 <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">

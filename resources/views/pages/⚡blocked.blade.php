@@ -36,7 +36,7 @@ new #[Title('Blocked Work')] class extends Component {
 }; ?>
 
 <div class="w-full">
-    <flux:heading size="xl" class="mb-6">{{ __('Blocked Work — All Installations') }}</flux:heading>
+    <flux:heading size="xl" level="1" class="dc-page-head mb-6">{{ __('Blocked Work — All Installations') }}</flux:heading>
 
     @include('partials.blocked-work', [
         'blockedWorkItems' => $this->blockedWorkItems,

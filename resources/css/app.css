@@ -8,31 +8,88 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * DevCraft.UI theme: dark only.
+ * Source of truth: DevCraftSdlc master 819c493, src/DevCraft.UI/src/styles.css.
+ * Part 1 (@theme): source tokens, mapped onto Tailwind and Flux variables.
+ * Part 2 (@layer theme .dark): the Flux accent, which flux.css sets again under .dark.
+ * Part 3 (unlayered rules below): component treatments. Unlayered rules beat Flux's utility classes.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Brand green: primary accent and accent text. */
+    --color-dc-green: #22D85F;
+    --color-dc-green-mid: #1CBB51;
+    --color-dc-green-deep: #0E9A43;
 
-    --color-zinc-50: #fafafa;
-    --color-zinc-100: #f5f5f5;
-    --color-zinc-200: #e5e5e5;
-    --color-zinc-300: #d4d4d4;
-    --color-zinc-400: #a3a3a3;
-    --color-zinc-500: #737373;
-    --color-zinc-600: #525252;
-    --color-zinc-700: #404040;
-    --color-zinc-800: #262626;
-    --color-zinc-900: #171717;
-    --color-zinc-950: #0a0a0a;
+    /* Brand purple: fills, selection, borders and large shapes only, never small text. */
+    --color-dc-purple: #5625D7;
+    --color-dc-purple-light: #6234DF;
+    --color-dc-purple-deep: #3815A9;
 
-    --color-accent: var(--color-neutral-800);
-    --color-accent-content: var(--color-neutral-800);
-    --color-accent-foreground: var(--color-white);
+    --color-dc-canvas: #05050A;
+    --color-dc-surface: #120A26;
+    --color-dc-raised: #190449;
+    --color-dc-surface-green: #0F3622;
+
+    --color-dc-text: #E2EEF1;
+    --color-dc-muted: #A9B8C0;
+    --color-dc-warning: #FFC857;
+    --color-dc-danger: #FF7A7A;
+
+    --color-dc-edge-green: rgba(34, 216, 95, 0.55);
+    --color-dc-edge-purple: rgba(98, 52, 223, 0.7);
+    --color-dc-line: rgba(98, 52, 223, 0.45);
+
+    --shadow-dc-glow-green: 0 0 10px rgba(34, 216, 95, 0.35);
+    --shadow-dc-glow-purple: 0 0 12px rgba(86, 37, 215, 0.45);
+
+    --dc-cut: 12px;
+    --dc-cut-sm: 7px;
+
+    /* Source radius is 0: square every corner. rounded-full (avatars, dots) does not use these. */
+    --radius-xs: 0;
+    --radius-sm: 0;
+    --radius-md: 0;
+    --radius-lg: 0;
+    --radius-xl: 0;
+    --radius-2xl: 0;
+    --radius-3xl: 0;
+    --radius-4xl: 0;
+
+    --font-sans: 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace;
+
+    /*
+     * Zinc remapped to the source surfaces so Flux parts without an explicit rule pick them up:
+     * 950 canvas, 900 surface, 800 raised, 700/600 purple-tinted edges, 500 dim text,
+     * 400 muted, 300 to 50 light text tints.
+     */
+    --color-zinc-50: #F3F8F9;
+    --color-zinc-100: #E2EEF1;
+    --color-zinc-200: #CCD9DE;
+    --color-zinc-300: #B9C7CE;
+    --color-zinc-400: #A9B8C0;
+    --color-zinc-500: #8A97A8;
+    --color-zinc-600: #4B3A86;
+    --color-zinc-700: #33206F;
+    --color-zinc-800: #190449;
+    --color-zinc-900: #120A26;
+    --color-zinc-950: #05050A;
+
+    /* White is the source text colour. Anything that must be true white (the 2FA QR tile) uses #fff. */
+    --color-white: #E2EEF1;
+
+    /* Flux accent: green with canvas text on it. */
+    --color-accent: #22D85F;
+    --color-accent-content: #22D85F;
+    --color-accent-foreground: #05050A;
 }
 
 @layer theme {
     .dark {
-        --color-accent: var(--color-white);
-        --color-accent-content: var(--color-white);
-        --color-accent-foreground: var(--color-neutral-800);
+        --color-accent: #22D85F;
+        --color-accent-content: #22D85F;
+        --color-accent-foreground: #05050A;
     }
 }
 
@@ -43,7 +100,65 @@
     ::before,
     ::backdrop,
     ::file-selector-button {
-        border-color: var(--color-gray-200, currentColor);
+        border-color: rgba(98, 52, 223, 0.45);
+    }
+}
+
+:root {
+    color-scheme: dark;
+}
+
+/* ---- base: canvas, gradients, hex mesh, type -------------------------------------------------------------------- */
+
+body {
+    background-color: var(--color-dc-canvas);
+    background-image:
+        radial-gradient(ellipse at 15% -10%, rgba(86, 37, 215, 0.18), transparent 55%),
+        radial-gradient(ellipse at 110% 110%, rgba(34, 216, 95, 0.08), transparent 50%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 1 L55 16.5 V47.5 L28 63 L1 47.5 V16.5 Z M28 63 V96' fill='none' stroke='%236234DF' stroke-opacity='0.13' stroke-width='1'/%3E%3C/svg%3E");
+    background-attachment: fixed;
+    color: var(--color-dc-text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+code,
+kbd,
+samp,
+pre {
+    font-family: var(--font-mono);
+}
+
+/* Page title (source h1). */
+.dc-page-head,
+[data-flux-heading].dc-page-head {
+    font-size: 22px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+    color: var(--color-dc-text);
+}
+
+/* Small wide-letter-spaced uppercase labels (source .label). */
+.dc-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-dc-muted);
+}
+
+/* ---- reduced motion --------------------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }
 
@@ -55,35 +170,794 @@
     @apply  !mb-0 !leading-tight;
 }
 
-input:focus[data-flux-control],
-textarea:focus[data-flux-control],
-select:focus[data-flux-control] {
-    @apply outline-hidden ring-2 ring-accent ring-offset-2 ring-offset-accent-foreground;
+/* ---- links and focus ---------------------------------------------------------------------------------------------- */
+
+/* Source focus: 2px green outline. Clipped controls override this with an inset outline. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: 2px;
 }
 
-/* \[:where(&)\]:size-4 {
-    @apply size-4;
-} */
+[data-flux-link],
+.dc-link {
+    color: var(--color-dc-green);
+    text-decoration-color: color-mix(in oklab, var(--color-dc-green), transparent 50%);
+}
 
-/* Rendered Markdown for synchronized DevCraft documentation. */
+[data-flux-link]:hover,
+.dc-link:hover {
+    color: var(--color-dc-green);
+    text-decoration: underline;
+}
+
+/* Rendered Markdown for synchronized DevCraft documentation (source .markdown). */
 .markdown-body {
     @apply leading-relaxed;
     overflow-wrap: anywhere;
+    color: var(--color-dc-text);
 }
 
-.markdown-body h1 { @apply mt-6 mb-3 text-xl font-semibold text-zinc-900 dark:text-zinc-100; }
-.markdown-body h2 { @apply mt-5 mb-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100; }
-.markdown-body h3 { @apply mt-4 mb-2 text-base font-semibold text-zinc-900 dark:text-zinc-100; }
-.markdown-body h4, .markdown-body h5, .markdown-body h6 { @apply mt-3 mb-1 font-semibold text-zinc-900 dark:text-zinc-100; }
-.markdown-body p { @apply my-2; }
-.markdown-body ul { @apply my-2 list-disc ps-6; }
-.markdown-body ol { @apply my-2 list-decimal ps-6; }
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body > :last-child { margin-bottom: 0; }
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+    margin: 14px 0 6px;
+    font-weight: 600;
+    color: var(--color-dc-text);
+    letter-spacing: 0.01em;
+}
+.markdown-body h1 { font-size: 19px; }
+.markdown-body h2 { font-size: 16px; }
+.markdown-body h3 { font-size: 14px; }
+.markdown-body h4, .markdown-body h5, .markdown-body h6 { font-size: 14px; }
+.markdown-body p { margin: 0 0 10px; }
+.markdown-body ul { @apply my-2 list-disc; padding-left: 22px; }
+.markdown-body ol { @apply my-2 list-decimal; padding-left: 22px; }
 .markdown-body li { @apply my-0.5; }
-.markdown-body a { @apply text-blue-600 underline dark:text-blue-400; }
-.markdown-body blockquote { @apply my-3 border-s-4 border-zinc-300 ps-3 text-zinc-500 dark:border-zinc-600 dark:text-zinc-400; }
-.markdown-body code { @apply rounded bg-zinc-100 px-1 py-0.5 font-mono text-[0.8rem] dark:bg-zinc-800; }
-.markdown-body pre { @apply my-3 overflow-x-auto rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800; }
-.markdown-body pre code { @apply bg-transparent p-0; }
-.markdown-body table { @apply my-3 w-full border-collapse text-sm; }
-.markdown-body th, .markdown-body td { @apply border border-zinc-200 px-2 py-1 text-start dark:border-zinc-700; }
-.markdown-body hr { @apply my-4 border-zinc-200 dark:border-zinc-700; }
+.markdown-body a { color: var(--color-dc-green); text-decoration: underline; }
+.markdown-body code { padding: 1px 5px; font-family: var(--font-mono); font-size: 12.5px; background: rgba(86, 37, 215, 0.3); }
+.markdown-body pre { margin: 10px 0; padding: 10px 12px; overflow-x: auto; background: rgba(5, 5, 10, 0.8); border-left: 2px solid var(--color-dc-green); }
+.markdown-body pre code { padding: 0; background: none; }
+.markdown-body blockquote { margin: 8px 0; padding: 2px 12px; border-left: 2px solid var(--color-dc-purple-light); color: var(--color-dc-muted); }
+.markdown-body img { max-width: 100%; border: 1px solid rgba(98, 52, 223, 0.6); }
+.markdown-body table { margin: 10px 0; border-collapse: collapse; }
+.markdown-body th, .markdown-body td { padding: 4px 10px; text-align: start; border: 1px solid rgba(98, 52, 223, 0.45); }
+.markdown-body hr { margin: 16px 0; border-color: rgba(98, 52, 223, 0.45); }
+
+/* ---- buttons (source .btn) ---------------------------------------------------------------------------------------- */
+
+[data-flux-button] {
+    gap: 6px;
+    border: 1px solid var(--color-dc-edge-green);
+    border-radius: 0;
+    background: transparent;
+    color: var(--color-dc-green);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    box-shadow: none;
+    clip-path: polygon(var(--dc-cut-sm) 0, 100% 0, 100% calc(100% - var(--dc-cut-sm)), calc(100% - var(--dc-cut-sm)) 100%, 0 100%, 0 var(--dc-cut-sm));
+    transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+
+[data-flux-button]:hover:not(:disabled) {
+    background: rgba(34, 216, 95, 0.12);
+    color: var(--color-dc-green);
+}
+
+[data-flux-button][data-variant='primary'] {
+    background: var(--color-dc-green);
+    border-color: var(--color-dc-green);
+    color: var(--color-dc-canvas);
+}
+
+[data-flux-button][data-variant='primary']:hover:not(:disabled) {
+    background: var(--color-dc-green-mid);
+    color: var(--color-dc-canvas);
+}
+
+/* Ghost, subtle and filled follow the source ghost treatment. */
+[data-flux-button]:is([data-variant='ghost'], [data-variant='subtle'], [data-variant='filled']) {
+    border-color: rgba(98, 52, 223, 0.8);
+    color: var(--color-dc-text);
+}
+
+[data-flux-button]:is([data-variant='ghost'], [data-variant='subtle'], [data-variant='filled']):hover:not(:disabled) {
+    background: rgba(86, 37, 215, 0.4);
+    color: var(--color-dc-text);
+}
+
+[data-flux-button][data-variant='danger'] {
+    background: var(--color-dc-danger);
+    border-color: var(--color-dc-danger);
+    color: var(--color-dc-canvas);
+}
+
+[data-flux-button][data-variant='danger']:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--color-dc-danger), var(--color-dc-canvas) 12%);
+    color: var(--color-dc-canvas);
+}
+
+[data-flux-button]:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* Clipping cuts off an outer outline, so focus is drawn inside; canvas on the light fills. */
+[data-flux-button]:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -4px;
+}
+
+[data-flux-button]:is([data-variant='primary'], [data-variant='danger']):focus-visible {
+    outline-color: var(--color-dc-canvas);
+}
+
+/* Icon buttons inside an input (password reveal, copy) stay quiet. */
+[data-flux-input] [data-flux-button] {
+    border-color: transparent;
+    clip-path: none;
+}
+
+/* ---- form controls ------------------------------------------------------------------------------------------------ */
+
+input[data-flux-control],
+textarea[data-flux-control],
+select[data-flux-control],
+[data-flux-otp] input {
+    border: 1px solid rgba(98, 52, 223, 0.7);
+    border-radius: 0;
+    background-color: rgba(5, 5, 10, 0.75);
+    color: var(--color-dc-text);
+    box-shadow: none;
+}
+
+input[data-flux-control]::placeholder,
+textarea[data-flux-control]::placeholder {
+    color: color-mix(in oklab, var(--color-dc-muted), transparent 25%);
+}
+
+input:focus[data-flux-control],
+textarea:focus[data-flux-control],
+select:focus[data-flux-control],
+[data-flux-otp] input:focus {
+    border-color: var(--color-dc-green);
+    box-shadow: var(--shadow-dc-glow-green);
+    outline: none;
+}
+
+input[data-flux-control][data-invalid],
+textarea[data-flux-control][data-invalid],
+select[data-flux-control][data-invalid],
+[data-flux-control][aria-invalid='true'] {
+    border-color: var(--color-dc-danger);
+}
+
+[data-flux-error] {
+    color: var(--color-dc-danger);
+}
+
+[data-flux-label] {
+    color: var(--color-dc-text);
+}
+
+[data-flux-checkbox-indicator],
+[data-flux-radio-indicator] {
+    border: 1px solid rgba(98, 52, 223, 0.7);
+    background: rgba(5, 5, 10, 0.75);
+    box-shadow: none;
+}
+
+ui-checkbox[data-checked] [data-flux-checkbox-indicator],
+ui-radio[data-checked] [data-flux-radio-indicator] {
+    border-color: var(--color-dc-green);
+    background: var(--color-dc-green);
+    color: var(--color-dc-canvas);
+}
+
+ui-checkbox:focus-visible [data-flux-checkbox-indicator],
+ui-radio:focus-visible [data-flux-radio-indicator] {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: 2px;
+}
+
+input[type='checkbox'] {
+    accent-color: var(--color-dc-green);
+}
+
+/* ---- tables and pagination (source .table) ------------------------------------------------------------------------ */
+
+ui-table-scroll-area {
+    overflow-x: auto;
+}
+
+[data-flux-table] [data-flux-column] {
+    color: var(--color-dc-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    border-bottom: 1px solid rgba(34, 216, 95, 0.35);
+}
+
+[data-flux-table] [data-flux-column] * {
+    font-size: inherit;
+    font-weight: inherit;
+    color: inherit;
+}
+
+[data-flux-table] [data-flux-rows] > [data-flux-row] {
+    border-color: rgba(98, 52, 223, 0.22);
+}
+
+[data-flux-table] [data-flux-cell] {
+    border-bottom: 1px solid rgba(98, 52, 223, 0.22);
+}
+
+[data-flux-table] [data-flux-row]:hover > [data-flux-cell] {
+    background: rgba(86, 37, 215, 0.12);
+}
+
+[data-flux-pagination] {
+    border-top-color: rgba(34, 216, 95, 0.35);
+    color: var(--color-dc-muted);
+}
+
+[data-flux-pagination] > div:last-child > div {
+    border-color: rgba(98, 52, 223, 0.7);
+    background: rgba(5, 5, 10, 0.75);
+}
+
+[data-flux-pagination] button:hover:not(:disabled) {
+    background: rgba(86, 37, 215, 0.4);
+    color: var(--color-dc-text);
+}
+
+[data-flux-pagination] [aria-current='page'],
+[data-flux-pagination] div[class*='bg-'][class*='font-medium'] {
+    background: rgba(86, 37, 215, 0.55);
+    color: var(--color-dc-text);
+}
+
+/* ---- badges (source .badge) --------------------------------------------------------------------------------------- */
+
+[data-flux-badge] {
+    padding: 1px 8px;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.6;
+    color: var(--color-dc-text);
+    background: rgba(86, 37, 215, 0.55);
+    border: 1px solid rgba(98, 52, 223, 0.9);
+    border-radius: 0;
+    white-space: nowrap;
+}
+
+[data-flux-badge] [data-flux-badge-icon],
+[data-flux-badge] svg {
+    color: currentColor;
+}
+
+[data-flux-badge]:is([data-color='green'], [data-color='lime']) {
+    color: var(--color-dc-green);
+    background: var(--color-dc-surface-green);
+    border-color: var(--color-dc-edge-green);
+}
+
+[data-flux-badge]:is([data-color='amber'], [data-color='orange'], [data-color='yellow']) {
+    color: var(--color-dc-warning);
+    background: rgba(255, 200, 87, 0.1);
+    border-color: rgba(255, 200, 87, 0.55);
+}
+
+[data-flux-badge][data-color='red'] {
+    color: var(--color-dc-danger);
+    background: rgba(255, 122, 122, 0.12);
+    border-color: rgba(255, 122, 122, 0.6);
+}
+
+/* ---- overlays: modal (source .modal), menus, tooltips ------------------------------------------------------------- */
+
+[data-flux-modal] > dialog:not([data-flux-flyout]) {
+    border: 1px solid transparent;
+    border-radius: 0;
+    background:
+        linear-gradient(var(--color-dc-surface), var(--color-dc-surface)) padding-box,
+        linear-gradient(135deg, var(--color-dc-edge-green), var(--color-dc-edge-purple) 45%, rgba(98, 52, 223, 0.25) 70%, var(--color-dc-edge-green)) border-box;
+    box-shadow: var(--shadow-dc-glow-purple);
+    color: var(--color-dc-text);
+    clip-path: polygon(var(--dc-cut) 0, 100% 0, 100% calc(100% - var(--dc-cut)), calc(100% - var(--dc-cut)) 100%, 0 100%, 0 var(--dc-cut));
+    --tw-ring-color: transparent;
+}
+
+[data-flux-modal] > dialog::backdrop {
+    background: rgba(5, 5, 10, 0.75);
+    backdrop-filter: blur(2px);
+}
+
+[data-flux-modal] > dialog [data-flux-heading] {
+    color: var(--color-dc-green);
+}
+
+[data-flux-menu] {
+    border: 1px solid var(--color-dc-edge-purple);
+    border-radius: 0;
+    background: var(--color-dc-surface);
+    box-shadow: var(--shadow-dc-glow-purple);
+    color: var(--color-dc-text);
+}
+
+[data-flux-menu] [data-flux-menu-item] {
+    border-radius: 0;
+    color: var(--color-dc-text);
+}
+
+[data-flux-menu] [data-flux-menu-item]:is(:hover, [data-active]) {
+    background: rgba(86, 37, 215, 0.4);
+    color: var(--color-dc-text);
+}
+
+[data-flux-menu] [data-flux-menu-item] [data-flux-menu-item-icon] {
+    color: var(--color-dc-muted);
+}
+
+[data-flux-menu] [data-flux-menu-item]:is(:hover, [data-active]) [data-flux-menu-item-icon] {
+    color: var(--color-dc-text);
+}
+
+[data-flux-menu] [data-flux-separator],
+[data-flux-separator] {
+    background-color: rgba(98, 52, 223, 0.45);
+}
+
+[data-flux-tooltip-content] {
+    border: 1px solid var(--color-dc-edge-purple);
+    border-radius: 0;
+    background: var(--color-dc-raised);
+    color: var(--color-dc-text);
+}
+
+/* ---- toasts (source .notice) -------------------------------------------------------------------------------------- */
+
+[data-flux-toast-dialog] > div {
+    border: 1px solid transparent;
+    border-radius: 0;
+    background:
+        linear-gradient(var(--color-dc-surface-green), var(--color-dc-surface-green)) padding-box,
+        linear-gradient(135deg, var(--color-dc-green), var(--color-dc-edge-purple)) border-box;
+    color: var(--color-dc-text);
+}
+
+[data-flux-toast-dialog][data-variant='danger'] > div {
+    background:
+        linear-gradient(#2A0D18, #2A0D18) padding-box,
+        linear-gradient(135deg, var(--color-dc-danger), var(--color-dc-edge-purple)) border-box;
+}
+
+/* ---- callouts: danger-edged panel, warn panel, plain panel -------------------------------------------------------- */
+
+[data-flux-callout] {
+    border-radius: 0;
+    --callout-border: var(--color-dc-edge-purple);
+    --callout-background: var(--color-dc-surface);
+    --callout-heading: var(--color-dc-text);
+    --callout-text: var(--color-dc-muted);
+    --callout-icon: var(--color-dc-green);
+}
+
+[data-flux-callout][data-color='red'] {
+    --callout-border: var(--color-dc-danger);
+    --callout-background: color-mix(in oklab, var(--color-dc-danger), var(--color-dc-surface) 90%);
+    --callout-heading: var(--color-dc-danger);
+    --callout-text: var(--color-dc-text);
+    --callout-icon: var(--color-dc-danger);
+}
+
+[data-flux-callout]:is([data-color='amber'], [data-color='yellow'], [data-color='orange']) {
+    --callout-border: var(--color-dc-warning);
+    --callout-background: var(--color-dc-surface);
+    --callout-heading: var(--color-dc-warning);
+    --callout-text: var(--color-dc-text);
+    --callout-icon: var(--color-dc-warning);
+}
+
+/* ---- avatars, headings ------------------------------------------------------------------------------------------- */
+
+[data-flux-avatar] {
+    background: var(--color-dc-purple);
+    color: var(--color-dc-text);
+}
+
+[data-flux-heading] {
+    color: var(--color-dc-text);
+}
+
+/* ---- brand lockup (source .brand, .mark, .wordmark, .divider) --------------------------------------------------- */
+
+.dc-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--color-dc-text);
+    text-decoration: none;
+}
+
+.dc-brand:hover {
+    text-decoration: none;
+}
+
+.dc-brand:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: 2px;
+}
+
+.dc-mark {
+    flex: none;
+    width: 40px;
+    height: 27px;
+    filter: drop-shadow(0 0 4px rgba(34, 216, 95, 0.45));
+}
+
+.dc-wordmark {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.dc-wordmark-name {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.32em;
+}
+
+.dc-wordmark-product {
+    margin-top: 2px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.5em;
+    color: var(--color-dc-green);
+}
+
+.dc-brand-block {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+/* Split purple / green divider under the sidebar brand. */
+.dc-divider {
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-dc-purple-light) 0 50%, var(--color-dc-green) 50% 100%);
+    box-shadow: 0 0 8px rgba(34, 216, 95, 0.35);
+}
+
+/* ---- shell: sidebar (source .sidenav), mobile header ------------------------------------------------------------ */
+
+.dc-sidenav,
+[data-flux-sidebar].dc-sidenav {
+    background: linear-gradient(180deg, rgba(25, 4, 73, 0.92), rgba(18, 10, 38, 0.95));
+    border-right: 1px solid var(--color-dc-edge-purple);
+    box-shadow: var(--shadow-dc-glow-purple);
+}
+
+/* On mobile the sidebar overlays the page, so it needs an opaque fill. */
+[data-flux-sidebar][data-flux-sidebar-on-mobile].dc-sidenav {
+    background: linear-gradient(180deg, #190449, #120A26);
+}
+
+[data-flux-sidebar] [data-flux-sidebar-item] {
+    height: auto;
+    min-height: 2rem;
+    padding: 9px 12px;
+    margin: 2px 0;
+    color: var(--color-dc-text);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border: 0;
+    clip-path: polygon(var(--dc-cut-sm) 0, 100% 0, 100% calc(100% - var(--dc-cut-sm)), calc(100% - var(--dc-cut-sm)) 100%, 0 100%, 0 var(--dc-cut-sm));
+}
+
+[data-flux-sidebar] [data-flux-sidebar-item] [data-content] {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+[data-flux-sidebar] [data-flux-sidebar-item]:hover {
+    background: rgba(86, 37, 215, 0.35);
+    color: var(--color-dc-text);
+}
+
+/* Active item: purple gradient with a 3px green inset bar. Only the text colour sits on purple. */
+[data-flux-sidebar] [data-flux-sidebar-item][data-current],
+[data-flux-sidebar] [data-flux-sidebar-item][data-current]:hover {
+    background: linear-gradient(90deg, var(--color-dc-purple) 0%, var(--color-dc-purple-deep) 100%);
+    box-shadow: inset 3px 0 0 var(--color-dc-green);
+    color: var(--color-dc-text);
+    border: 0;
+}
+
+/* Clipped items cut off an outer outline, so focus is drawn inside. */
+[data-flux-sidebar] [data-flux-sidebar-item]:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -3px;
+}
+
+/* Group headings follow the source .label. */
+[data-flux-sidebar-group] > div:first-child:not(:has([data-flux-sidebar-item])) {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-dc-muted);
+}
+
+[data-flux-header] {
+    background: linear-gradient(180deg, rgba(25, 4, 73, 0.92), rgba(18, 10, 38, 0.95));
+    border-bottom: 1px solid var(--color-dc-edge-purple);
+}
+
+/* ---- installation tabs (source .tab) ---------------------------------------------------------------------------- */
+
+[data-flux-navbar] {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    border-bottom: 1px solid rgba(98, 52, 223, 0.45);
+}
+
+[data-flux-navbar] [data-flux-navbar-items] {
+    flex: none;
+}
+
+[data-flux-navbar] [data-flux-navbar-items] {
+    position: relative;
+    padding: 8px 14px;
+    color: var(--color-dc-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+[data-flux-navbar] [data-flux-navbar-items] [data-content] {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+[data-flux-navbar] [data-flux-navbar-items]:hover {
+    color: var(--color-dc-text);
+    background: transparent;
+}
+
+[data-flux-navbar] [data-flux-navbar-items][data-current],
+[data-flux-navbar] [data-flux-navbar-items][data-current]:hover {
+    color: var(--color-dc-text);
+    background: linear-gradient(180deg, rgba(86, 37, 215, 0.55), rgba(86, 37, 215, 0.2));
+    box-shadow: inset 0 -2px 0 var(--color-dc-green);
+}
+
+/* The source draws the active bar inside the tab; Flux's own bar sits below it. */
+[data-flux-navbar] [data-flux-navbar-items][data-current]::after {
+    display: none;
+}
+
+[data-flux-navbar] [data-flux-navbar-items]:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -2px;
+}
+
+/* ---- settings navigation (source .list-item) -------------------------------------------------------------------- */
+
+[data-flux-navlist] [data-flux-navlist-item] {
+    height: auto;
+    padding: 9px 16px;
+    color: var(--color-dc-text);
+    border: 0;
+    box-shadow: none;
+}
+
+[data-flux-navlist] [data-flux-navlist-item]:hover {
+    background: rgba(86, 37, 215, 0.25);
+    color: var(--color-dc-text);
+}
+
+[data-flux-navlist] [data-flux-navlist-item][data-current],
+[data-flux-navlist] [data-flux-navlist-item][data-current]:hover {
+    background: rgba(86, 37, 215, 0.5);
+    box-shadow: inset 3px 0 0 var(--color-dc-green);
+    color: var(--color-dc-text);
+    border: 0;
+}
+
+[data-flux-navlist] [data-flux-navlist-item]:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -2px;
+}
+
+/* ---- panels and cards (source .panel, .card, .column) ----------------------------------------------------------- */
+
+/* Source .pad, layered so a padding utility on a panel can override it. */
+@layer components {
+    .dc-panel {
+        padding: 14px 18px;
+    }
+}
+
+.dc-panel {
+    position: relative;
+    border: 1px solid transparent;
+    background:
+        linear-gradient(var(--color-dc-surface), var(--color-dc-surface)) padding-box,
+        linear-gradient(135deg, var(--color-dc-edge-green), var(--color-dc-edge-purple) 45%, rgba(98, 52, 223, 0.25) 70%, var(--color-dc-edge-green)) border-box;
+    clip-path: polygon(var(--dc-cut) 0, 100% 0, 100% calc(100% - var(--dc-cut)), calc(100% - var(--dc-cut)) 100%, 0 100%, 0 var(--dc-cut));
+}
+
+.dc-panel-raised {
+    background:
+        linear-gradient(var(--color-dc-raised), var(--color-dc-raised)) padding-box,
+        linear-gradient(135deg, var(--color-dc-edge-green), var(--color-dc-edge-purple) 45%, rgba(98, 52, 223, 0.25) 70%, var(--color-dc-edge-green)) border-box;
+}
+
+/* The cut corners get a diagonal edge line too. */
+.dc-panel::before,
+.dc-panel::after {
+    content: '';
+    position: absolute;
+    width: calc(var(--dc-cut) * 1.414);
+    height: 1px;
+    pointer-events: none;
+}
+
+.dc-panel::before {
+    top: 0;
+    left: 0;
+    background: var(--color-dc-edge-green);
+    transform-origin: 0 0;
+    transform: translate(0, var(--dc-cut)) rotate(-45deg);
+}
+
+.dc-panel::after {
+    bottom: 0;
+    right: 0;
+    background: var(--color-dc-edge-purple);
+    transform-origin: 100% 100%;
+    transform: translate(0, calc(var(--dc-cut) * -1)) rotate(-45deg);
+}
+
+/* A panel that is itself a link. */
+a.dc-panel:hover,
+.dc-panel-link:hover {
+    background:
+        linear-gradient(var(--color-dc-raised), var(--color-dc-raised)) padding-box,
+        linear-gradient(135deg, var(--color-dc-green), var(--color-dc-edge-purple) 45%, rgba(98, 52, 223, 0.25) 70%, var(--color-dc-green)) border-box;
+    text-decoration: none;
+}
+
+a.dc-panel:focus-visible,
+.dc-panel-link:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -4px;
+}
+
+/* Board column (source .column) and its heading (source .column-head). */
+.dc-column {
+    min-height: 200px;
+    background: rgba(18, 10, 38, 0.72);
+    border-top: 2px solid var(--color-dc-purple-light);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--dc-cut)), calc(100% - var(--dc-cut)) 100%, 0 100%);
+}
+
+.dc-column-blocked {
+    border-top-color: var(--color-dc-warning);
+}
+
+.dc-column-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: linear-gradient(180deg, rgba(86, 37, 215, 0.35), transparent);
+}
+
+.dc-column-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 10px 14px;
+}
+
+/* Board card (source .card) and the running treatment (source .card.running, .running-dot). */
+.dc-card {
+    padding: 11px 12px 10px;
+    border: 1px solid transparent;
+    background:
+        linear-gradient(var(--color-dc-raised), var(--color-dc-raised)) padding-box,
+        linear-gradient(135deg, var(--color-dc-edge-green), var(--color-dc-edge-purple) 55%) border-box;
+    clip-path: polygon(var(--dc-cut-sm) 0, 100% 0, 100% calc(100% - var(--dc-cut-sm)), calc(100% - var(--dc-cut-sm)) 100%, 0 100%, 0 var(--dc-cut-sm));
+}
+
+.dc-card-running {
+    background:
+        linear-gradient(var(--color-dc-raised), var(--color-dc-raised)) padding-box,
+        linear-gradient(135deg, var(--color-dc-green), var(--color-dc-green-deep)) border-box;
+    box-shadow: var(--shadow-dc-glow-green);
+}
+
+.dc-running-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-top: 4px;
+    background: var(--color-dc-green);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    animation: dc-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes dc-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dc-running-dot {
+        animation: none;
+    }
+}
+
+/* Empty states (source .empty), error blocks and list rows. */
+.dc-empty {
+    padding: 18px;
+    text-align: center;
+    color: var(--color-dc-muted);
+    border: 1px dashed rgba(98, 52, 223, 0.55);
+}
+
+.dc-error-block {
+    color: var(--color-dc-danger);
+    background: rgba(255, 122, 122, 0.1);
+    border-left: 2px solid var(--color-dc-danger);
+}
+
+.dc-danger-text {
+    color: var(--color-dc-danger);
+}
+
+.dc-success-text {
+    color: var(--color-dc-green);
+}
+
+/* Selectable list items (document and field pickers), source .list-item. */
+.dc-list-item {
+    border: 1px solid rgba(98, 52, 223, 0.45);
+    color: var(--color-dc-text);
+}
+
+.dc-list-item:hover {
+    background: rgba(86, 37, 215, 0.25);
+}
+
+.dc-list-item-active,
+.dc-list-item-active:hover {
+    background: rgba(86, 37, 215, 0.5);
+    border-color: rgba(98, 52, 223, 0.9);
+    box-shadow: inset 3px 0 0 var(--color-dc-green);
+}
+
+.dc-card-title:hover [data-flux-heading],
+.dc-card-title:hover {
+    color: var(--color-dc-green);
+    text-decoration: none;
+}

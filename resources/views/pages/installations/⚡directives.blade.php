@@ -66,9 +66,9 @@ new #[Title('Directives')] class extends Component {
                     <flux:table.cell class="font-medium">{{ $directive->type->value }}</flux:table.cell>
                     <flux:table.cell>
                         @if ($directive->feature)
-                            <a href="{{ route('features.show', $directive->feature) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ Str::limit($directive->feature->name, 40) }}</a>
+                            <a href="{{ route('features.show', $directive->feature) }}" wire:navigate class="dc-link">{{ Str::limit($directive->feature->name, 40) }}</a>
                         @elseif ($directive->workItem)
-                            <a href="{{ route('work-items.show', $directive->workItem) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ $directive->workItem->display_number }}</a>
+                            <a href="{{ route('work-items.show', $directive->workItem) }}" wire:navigate class="dc-link">{{ $directive->workItem->display_number }}</a>
                         @else
                             —
                         @endif

@@ -4,6 +4,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Brand name
+    |--------------------------------------------------------------------------
+    |
+    | The product name shown in page titles and the brand lockup. It is kept
+    | separate from APP_NAME, which also drives the session cookie, cache
+    | prefix and Redis prefix.
+    |
+    */
+
+    'brand_name' => 'DevCraft Manager',
+
+    /*
+    |--------------------------------------------------------------------------
     | Synchronization limits
     |--------------------------------------------------------------------------
     |
