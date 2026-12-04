@@ -710,7 +710,14 @@ ui-table-scroll-area {
 /* ---- installation tabs (source .tab) ---------------------------------------------------------------------------- */
 
 [data-flux-navbar] {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
     border-bottom: 1px solid rgba(98, 52, 223, 0.45);
+}
+
+[data-flux-navbar] [data-flux-navbar-items] {
+    flex: none;
 }
 
 [data-flux-navbar] [data-flux-navbar-items] {

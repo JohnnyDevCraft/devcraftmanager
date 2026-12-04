@@ -121,7 +121,7 @@ new #[Title('Work Item')] class extends Component {
     @endif
 
     <div class="grid gap-6 lg:grid-cols-2">
-        <div class="space-y-6">
+        <div class="min-w-0 space-y-6">
             @foreach ([
                 [__('Description'), $workItem->description],
                 [__('Reproduction Steps'), $workItem->repo_steps],
@@ -163,7 +163,7 @@ new #[Title('Work Item')] class extends Component {
                     @forelse ($workItem->features as $feature)
                         <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                             <a href="{{ route('features.show', $feature) }}" wire:navigate class="truncate dc-link">{{ $feature->name }}</a>
-                            <div class="flex items-center gap-2">
+                            <div class="flex min-w-0 flex-wrap items-center gap-2">
                                 <flux:badge size="sm" :color="\App\Support\StatusColor::feature($feature->status)">{{ $feature->status->value }}</flux:badge>
                                 @if ($feature->repoGroup())
                                     <flux:text class="text-xs">{{ $feature->repoGroup()->name }}</flux:text>
@@ -180,7 +180,7 @@ new #[Title('Work Item')] class extends Component {
             </x-panel>
         </div>
 
-        <div class="space-y-6">
+        <div class="min-w-0 space-y-6">
             <x-panel>
                 <flux:heading size="lg" class="mb-3">{{ __('Workflow History') }}</flux:heading>
                 <div class="space-y-2 text-sm">
