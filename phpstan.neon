@@ -11,3 +11,12 @@ parameters:
         - routes/
 
     level: 7
+
+    treatPhpDocTypesAsCertain: false
+
+    ignoreErrors:
+        # These traits are consumed by Livewire single-file components in
+        # resources/views/pages, which PHPStan does not analyse.
+        -
+            identifier: trait.unused
+            path: app/Livewire/Concerns/*

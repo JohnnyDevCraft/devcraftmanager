@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Passport\Passport;
+use Symfony\Component\HttpFoundation\Response;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -24,6 +26,28 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configurePassport();
+    }
+
+    /**
+     * Configure OAuth scopes and token lifetimes for DevCraft installations
+     * and MCP clients.
+     */
+    protected function configurePassport(): void
+    {
+        Passport::tokensCan([
+            'sync' => 'Register, heartbeat and synchronize a DevCraft installation',
+            'mcp:read' => 'Read synchronized DevCraft work, documents and status',
+            'mcp:write' => 'Queue directives for DevCraft installations',
+        ]);
+
+        Passport::authorizationView(
+            fn (array $parameters): Response => response()->view('auth.oauth.authorize', $parameters)
+        );
+
+        Passport::tokensExpireIn(now()->addHours(12));
+        Passport::refreshTokensExpireIn(now()->addDays(30));
+        Passport::personalAccessTokensExpireIn(now()->addMonths(6));
     }
 
     /**

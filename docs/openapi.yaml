@@ -1,0 +1,330 @@
+openapi: 3.1.0
+info:
+  title: DevCraft Manager Synchronization API
+  version: "1.0"
+  description: >
+    Versioned REST API used by DevCraft SDLC services to register, heartbeat,
+    synchronize work data and documentation, and process directives.
+    Authentication uses OAuth 2.0 bearer tokens (Laravel Passport) carrying the
+    `sync` scope; all installation-bound endpoints additionally require the
+    X-Installation-Key header matching a non-revoked installation OAuth grant
+    for the token's client.
+servers:
+  - url: https://{host}/api/v1
+    variables:
+      host:
+        default: devcraftmanager.test
+security:
+  - oauth2: [sync]
+components:
+  securitySchemes:
+    oauth2:
+      type: oauth2
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth/authorize
+          tokenUrl: /oauth/token
+          refreshUrl: /oauth/token
+          scopes:
+            sync: Register, heartbeat and synchronize a DevCraft installation
+            mcp:read: Read synchronized DevCraft data through MCP
+            mcp:write: Queue directives through MCP
+  parameters:
+    installationKey:
+      name: X-Installation-Key
+      in: header
+      required: true
+      schema: { type: string, format: uuid }
+      description: The persistent DevCraft installation identifier.
+  schemas:
+    Installation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        installation_key: { type: string, format: uuid }
+        name: { type: string }
+        hostname: { type: string }
+        description: { type: [string, "null"] }
+        operating_system: { type: [string, "null"] }
+        devcraft_version: { type: [string, "null"] }
+        service_version: { type: [string, "null"] }
+        source_schema_version: { type: [integer, "null"] }
+        protocol_version: { type: [string, "null"] }
+        sync_interval_seconds: { type: integer }
+        status: { type: string, enum: [Online, Stale, Offline, Disabled, Disconnected] }
+        is_enabled: { type: boolean }
+        remote_directives_enabled: { type: boolean }
+        registered_at: { type: [string, "null"], format: date-time }
+        last_heartbeat_at: { type: [string, "null"], format: date-time }
+        last_successful_sync_at: { type: [string, "null"], format: date-time }
+    SyncRecord:
+      type: object
+      required: [source_id, source_revision]
+      properties:
+        source_id: { type: string, format: uuid, description: Original DevCraft GUID. }
+        source_revision: { type: integer, minimum: 0, description: Monotonic source revision. }
+        deleted: { type: boolean, default: false }
+        deleted_at: { type: [string, "null"], format: date-time }
+        data:
+          type: object
+          description: >
+            Entity fields in snake_case. Parent references use source ids:
+            project_source_id, repo_group_source_id, work_item_source_id,
+            feature_source_id, repo_source_id. feature_docs records carry
+            contents plus an optional SHA-256 content_hash which is verified.
+    SyncSession:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        client_request_id: { type: string, format: uuid }
+        sync_type: { type: string, enum: [Full, Incremental, Reconciliation] }
+        status: { type: string, enum: [Started, Processing, Completed, Partial, Failed] }
+        source_epoch: { type: string, format: uuid }
+        records_received: { type: integer }
+        records_created: { type: integer }
+        records_updated: { type: integer }
+        records_deleted: { type: integer }
+        started_at: { type: [string, "null"], format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+        error_message: { type: [string, "null"] }
+    SyncCursor:
+      type: object
+      properties:
+        entity_type: { type: string }
+        source_epoch: { type: string, format: uuid }
+        last_applied_revision: { type: integer }
+        last_full_sync_at: { type: [string, "null"], format: date-time }
+        last_incremental_sync_at: { type: [string, "null"], format: date-time }
+    Directive:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type:
+          type: string
+          enum: [MarkWorkItemReady, RerunWorkItemInit, RunFeature, MoveFeature, UnblockFeature, ReturnFeature, CompleteFeature, AddFeatureComment, ProvideInstructions, DismissWorkItemError]
+        source: { type: string, enum: [Web, MCP, API] }
+        status:
+          type: string
+          enum: [Pending, Acknowledged, InProgress, Completed, Failed, Rejected, Canceled, Expired]
+        work_item_source_id: { type: [string, "null"], format: uuid }
+        feature_source_id: { type: [string, "null"], format: uuid }
+        instructions: { type: [string, "null"] }
+        target_status: { type: [string, "null"] }
+        expected_status: { type: [string, "null"] }
+        expected_source_revision: { type: [integer, "null"] }
+        payload: { type: [object, "null"] }
+        idempotency_key: { type: string }
+        available_at: { type: [string, "null"], format: date-time }
+        expires_at: { type: [string, "null"], format: date-time }
+        acknowledged_at: { type: [string, "null"], format: date-time }
+        completed_at: { type: [string, "null"], format: date-time }
+        last_error: { type: [string, "null"] }
+        result: { type: [object, "null"] }
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+        errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
+paths:
+  /installations/register:
+    post:
+      summary: Register or re-register a DevCraft installation
+      description: Binds the installation to the authenticated user and the OAuth client of the presented token. Idempotent per installation_key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [installation_key, name, hostname]
+              properties:
+                installation_key: { type: string, format: uuid }
+                name: { type: string, maxLength: 255 }
+                hostname: { type: string, maxLength: 255 }
+                description: { type: [string, "null"] }
+                operating_system: { type: [string, "null"], maxLength: 100 }
+                devcraft_version: { type: [string, "null"], maxLength: 50 }
+                service_version: { type: [string, "null"], maxLength: 50 }
+                source_schema_version: { type: [integer, "null"] }
+                protocol_version: { type: [string, "null"], maxLength: 32 }
+                sync_interval_seconds: { type: [integer, "null"], minimum: 15, maximum: 86400 }
+      responses:
+        "200": { description: Updated existing installation., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Installation" } } } } } }
+        "201": { description: Created., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Installation" } } } } } }
+        "403": { description: Installation key belongs to another account., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /installations/current:
+    get:
+      summary: The bound installation
+      parameters: [{ $ref: "#/components/parameters/installationKey" }]
+      responses:
+        "200": { description: OK., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Installation" } } } } } }
+  /installations/heartbeat:
+    post:
+      summary: Report liveness and aggregate counts
+      parameters: [{ $ref: "#/components/parameters/installationKey" }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                active_work_count: { type: [integer, "null"], minimum: 0 }
+                active_agent_count: { type: [integer, "null"], minimum: 0 }
+                devcraft_version: { type: [string, "null"] }
+                service_version: { type: [string, "null"] }
+                source_schema_version: { type: [integer, "null"] }
+                protocol_version: { type: [string, "null"] }
+                sync_interval_seconds: { type: [integer, "null"] }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  pending_directives: { type: integer }
+                  server_time: { type: string, format: date-time }
+  /installations/disconnect:
+    post:
+      summary: Disconnect the installation and revoke its grants
+      parameters: [{ $ref: "#/components/parameters/installationKey" }]
+      responses:
+        "200": { description: Disconnected. }
+  /sync/cursors:
+    get:
+      summary: Per-entity synchronization cursors
+      parameters: [{ $ref: "#/components/parameters/installationKey" }]
+      responses:
+        "200": { description: OK., content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/SyncCursor" } } } } } } }
+  /sync/sessions:
+    post:
+      summary: Open a synchronization session
+      description: Idempotent on client_request_id; re-sending returns the existing session (200).
+      parameters: [{ $ref: "#/components/parameters/installationKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [client_request_id, sync_type, source_epoch]
+              properties:
+                client_request_id: { type: string, format: uuid }
+                sync_type: { type: string, enum: [Full, Incremental, Reconciliation] }
+                source_epoch: { type: string, format: uuid }
+      responses:
+        "200": { description: Existing session resumed., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/SyncSession" } } } } } }
+        "201": { description: Created., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/SyncSession" } } } } } }
+  /sync/sessions/{sessionId}/batches/{batchNumber}:
+    put:
+      summary: Upload one batch of records
+      description: >
+        Idempotent: the same batch number with the same payload_hash is
+        acknowledged without reprocessing; a different payload for an existing
+        batch number is rejected with 409. Batches are applied transactionally.
+        An incremental batch against a different source epoch than the cursor
+        is rejected with 409 (full sync required).
+      parameters:
+        - { $ref: "#/components/parameters/installationKey" }
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: batchNumber, in: path, required: true, schema: { type: integer, minimum: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entity_type, payload_hash, records]
+              properties:
+                entity_type:
+                  type: string
+                  enum: [projects, repo_groups, repos, work_items, work_item_projects, features, feature_docs, feature_logs]
+                payload_hash: { type: string, minLength: 64, maxLength: 64, description: SHA-256 of the records array. }
+                records:
+                  type: array
+                  items: { $ref: "#/components/schemas/SyncRecord" }
+      responses:
+        "200":
+          description: Batch applied (or already applied).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  batch_number: { type: integer }
+                  entity_type: { type: string }
+                  status: { type: string, enum: [Received, Processed, Failed] }
+                  record_count: { type: integer }
+                  session: { $ref: "#/components/schemas/SyncSession" }
+        "409": { description: Conflicting duplicate batch or epoch mismatch., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: Validation failure (missing parent, bad hash, size limits)., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /sync/sessions/{sessionId}/complete:
+    post:
+      summary: Close a synchronization session
+      description: >
+        Completing a Full or Reconciliation session reconciles deletions for the
+        entity types the snapshot covered. The service may report Partial or
+        Failed instead.
+      parameters:
+        - { $ref: "#/components/parameters/installationKey" }
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: [string, "null"], enum: [Completed, Partial, Failed, null] }
+                error_message: { type: [string, "null"] }
+      responses:
+        "200": { description: Session closed., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/SyncSession" } } } } } }
+  /directives/pending:
+    get:
+      summary: Directives awaiting execution
+      description: Expired directives are transitioned before the list is returned.
+      parameters: [{ $ref: "#/components/parameters/installationKey" }]
+      responses:
+        "200": { description: OK., content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/Directive" } } } } } } }
+  /directives/{directiveId}/acknowledge:
+    post:
+      summary: Acknowledge a directive
+      parameters:
+        - { $ref: "#/components/parameters/installationKey" }
+        - { name: directiveId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Acknowledged., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/Directive" } } } } } }
+  /directives/{directiveId}/events:
+    post:
+      summary: Report directive execution progress or outcome
+      description: Events are append-only and deduplicated by source_event_id.
+      parameters:
+        - { $ref: "#/components/parameters/installationKey" }
+        - { name: directiveId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_status]
+              properties:
+                source_event_id: { type: [string, "null"], format: uuid }
+                new_status:
+                  type: string
+                  enum: [Acknowledged, InProgress, Completed, Failed, Rejected, Canceled]
+                message: { type: [string, "null"] }
+                payload: { type: [object, "null"] }
+                result: { type: [object, "null"] }
+                occurred_at: { type: [string, "null"], format: date-time }
+      responses:
+        "201":
+          description: Event recorded.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  event_id: { type: string, format: uuid }
+                  directive: { $ref: "#/components/schemas/Directive" }

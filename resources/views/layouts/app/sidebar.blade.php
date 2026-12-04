@@ -15,20 +15,32 @@
                     <flux:sidebar.item icon="home" :href="route('dashboard')" :current="request()->routeIs('dashboard')" wire:navigate>
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
+                    <flux:sidebar.item icon="shield-exclamation" :href="route('blocked')" :current="request()->routeIs('blocked')" wire:navigate>
+                        {{ __('Blocked Work') }}
+                    </flux:sidebar.item>
                 </flux:sidebar.group>
+
+                @php
+                    $sidebarInstallations = app(\App\Services\DashboardService::class)->installationsFor(auth()->user());
+                @endphp
+
+                @if ($sidebarInstallations->isNotEmpty())
+                    <flux:sidebar.group :heading="__('Installations')" class="grid">
+                        @foreach ($sidebarInstallations as $sidebarInstallation)
+                            <flux:sidebar.item
+                                icon="server"
+                                :href="route('installations.show', $sidebarInstallation)"
+                                :current="request()->fullUrlIs(route('installations.show', $sidebarInstallation).'*')"
+                                wire:navigate
+                            >
+                                {{ $sidebarInstallation->name }}
+                            </flux:sidebar.item>
+                        @endforeach
+                    </flux:sidebar.group>
+                @endif
             </flux:sidebar.nav>
 
             <flux:spacer />
-
-            <flux:sidebar.nav>
-                <flux:sidebar.item icon="folder-git-2" href="https://github.com/laravel/livewire-starter-kit" target="_blank">
-                    {{ __('Repository') }}
-                </flux:sidebar.item>
-
-                <flux:sidebar.item icon="book-open-text" href="https://laravel.com/docs/starter-kits#livewire" target="_blank">
-                    {{ __('Documentation') }}
-                </flux:sidebar.item>
-            </flux:sidebar.nav>
 
             <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
         </flux:sidebar>
