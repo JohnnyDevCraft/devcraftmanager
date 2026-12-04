@@ -82,3 +82,12 @@ test('two factor setup modal does not read the appearance setting', function () 
         ->assertSeeHtml('<svg')
         ->assertDontSeeHtml('$flux.appearance');
 });
+
+test('navigation progress bar uses brand green', function () {
+    expect(config('livewire.navigate.progress_bar_color'))->toBe('#22D85F');
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('#22D85F', false);
+});
