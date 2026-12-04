@@ -80,7 +80,7 @@ new #[Title('Work Item')] class extends Component {
 <div class="w-full">
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
-            <flux:heading size="xl">{{ $workItem->display_number }} · {{ $workItem->name }}</flux:heading>
+            <flux:heading size="xl" level="1" class="dc-page-head">{{ $workItem->display_number }} · {{ $workItem->name }}</flux:heading>
             <flux:badge :color="\App\Support\StatusColor::workItem($workItem->status)">{{ $workItem->status->value }}</flux:badge>
         </div>
 
@@ -98,11 +98,11 @@ new #[Title('Work Item')] class extends Component {
     </div>
 
     <flux:text class="mb-6 text-sm">
-        <a href="{{ route('installations.show', $workItem->installation) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ $workItem->installation->name }}</a>
+        <a href="{{ route('installations.show', $workItem->installation) }}" wire:navigate class="dc-link">{{ $workItem->installation->name }}</a>
         · {{ $workItem->system->value }}
         · {{ __('Automation: :level', ['level' => $workItem->automation_level->value]) }}
         @if ($workItem->external_url)
-            · <a href="{{ $workItem->external_url }}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline dark:text-blue-400">{{ $workItem->external_id ?? __('External tracker') }}</a>
+            · <a href="{{ $workItem->external_url }}" target="_blank" rel="noopener noreferrer" class="dc-link underline">{{ $workItem->external_id ?? __('External tracker') }}</a>
         @elseif ($workItem->external_id)
             · {{ $workItem->external_id }}
         @endif
@@ -128,19 +128,19 @@ new #[Title('Work Item')] class extends Component {
                 [__('Acceptance Criteria'), $workItem->acceptance_criteria],
             ] as [$label, $content])
                 @if (filled($content))
-                    <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+                    <x-panel>
                         <flux:heading size="lg" class="mb-2">{{ $label }}</flux:heading>
                         <x-markdown :content="$content" />
-                    </div>
+                    </x-panel>
                 @endif
             @endforeach
 
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel>
                 <flux:heading size="lg" class="mb-3">{{ __('Linked Projects') }}</flux:heading>
                 <div class="space-y-2">
                     @forelse ($workItem->workItemProjects as $link)
                         <div class="flex items-center justify-between gap-2 text-sm">
-                            <a href="{{ route('projects.show', $link->project) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ $link->project->name }}</a>
+                            <a href="{{ route('projects.show', $link->project) }}" wire:navigate class="dc-link">{{ $link->project->name }}</a>
                             <div class="flex items-center gap-2">
                                 <flux:badge size="sm" :color="$link->writes ? 'blue' : 'zinc'">
                                     {{ $link->writes ? __('Writes') : __('Reference Only') }}
@@ -155,14 +155,14 @@ new #[Title('Work Item')] class extends Component {
                         <flux:text class="text-sm">{{ __('No linked projects.') }}</flux:text>
                     @endforelse
                 </div>
-            </div>
+            </x-panel>
 
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel>
                 <flux:heading size="lg" class="mb-3">{{ __('Features') }}</flux:heading>
                 <div class="space-y-2">
                     @forelse ($workItem->features as $feature)
                         <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                            <a href="{{ route('features.show', $feature) }}" wire:navigate class="truncate text-blue-600 dark:text-blue-400">{{ $feature->name }}</a>
+                            <a href="{{ route('features.show', $feature) }}" wire:navigate class="truncate dc-link">{{ $feature->name }}</a>
                             <div class="flex items-center gap-2">
                                 <flux:badge size="sm" :color="\App\Support\StatusColor::feature($feature->status)">{{ $feature->status->value }}</flux:badge>
                                 @if ($feature->repoGroup())
@@ -177,11 +177,11 @@ new #[Title('Work Item')] class extends Component {
                         <flux:text class="text-sm">{{ __('No features yet.') }}</flux:text>
                     @endforelse
                 </div>
-            </div>
+            </x-panel>
         </div>
 
         <div class="space-y-6">
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel>
                 <flux:heading size="lg" class="mb-3">{{ __('Workflow History') }}</flux:heading>
                 <div class="space-y-2 text-sm">
                     @forelse ($this->history as $entry)
@@ -193,9 +193,9 @@ new #[Title('Work Item')] class extends Component {
                         <flux:text class="text-sm">{{ __('No transitions observed yet.') }}</flux:text>
                     @endforelse
                 </div>
-            </div>
+            </x-panel>
 
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel>
                 <flux:heading size="lg" class="mb-3">{{ __('Directive History') }}</flux:heading>
                 <div class="space-y-2 text-sm">
                     @forelse ($this->directiveHistory as $directive)
@@ -210,7 +210,7 @@ new #[Title('Work Item')] class extends Component {
                         <flux:text class="text-sm">{{ __('No directives yet.') }}</flux:text>
                     @endforelse
                 </div>
-            </div>
+            </x-panel>
         </div>
     </div>
 

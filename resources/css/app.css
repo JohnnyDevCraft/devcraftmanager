@@ -38,6 +38,7 @@
 
     --color-dc-edge-green: rgba(34, 216, 95, 0.55);
     --color-dc-edge-purple: rgba(98, 52, 223, 0.7);
+    --color-dc-line: rgba(98, 52, 223, 0.45);
 
     --shadow-dc-glow-green: 0 0 10px rgba(34, 216, 95, 0.35);
     --shadow-dc-glow-purple: 0 0 12px rgba(86, 37, 215, 0.45);
@@ -775,4 +776,181 @@ ui-table-scroll-area {
 [data-flux-navlist] [data-flux-navlist-item]:focus-visible {
     outline: 2px solid var(--color-dc-green);
     outline-offset: -2px;
+}
+
+/* ---- panels and cards (source .panel, .card, .column) ----------------------------------------------------------- */
+
+/* Source .pad, layered so a padding utility on a panel can override it. */
+@layer components {
+    .dc-panel {
+        padding: 14px 18px;
+    }
+}
+
+.dc-panel {
+    position: relative;
+    border: 1px solid transparent;
+    background:
+        linear-gradient(var(--color-dc-surface), var(--color-dc-surface)) padding-box,
+        linear-gradient(135deg, var(--color-dc-edge-green), var(--color-dc-edge-purple) 45%, rgba(98, 52, 223, 0.25) 70%, var(--color-dc-edge-green)) border-box;
+    clip-path: polygon(var(--dc-cut) 0, 100% 0, 100% calc(100% - var(--dc-cut)), calc(100% - var(--dc-cut)) 100%, 0 100%, 0 var(--dc-cut));
+}
+
+.dc-panel-raised {
+    background:
+        linear-gradient(var(--color-dc-raised), var(--color-dc-raised)) padding-box,
+        linear-gradient(135deg, var(--color-dc-edge-green), var(--color-dc-edge-purple) 45%, rgba(98, 52, 223, 0.25) 70%, var(--color-dc-edge-green)) border-box;
+}
+
+/* The cut corners get a diagonal edge line too. */
+.dc-panel::before,
+.dc-panel::after {
+    content: '';
+    position: absolute;
+    width: calc(var(--dc-cut) * 1.414);
+    height: 1px;
+    pointer-events: none;
+}
+
+.dc-panel::before {
+    top: 0;
+    left: 0;
+    background: var(--color-dc-edge-green);
+    transform-origin: 0 0;
+    transform: translate(0, var(--dc-cut)) rotate(-45deg);
+}
+
+.dc-panel::after {
+    bottom: 0;
+    right: 0;
+    background: var(--color-dc-edge-purple);
+    transform-origin: 100% 100%;
+    transform: translate(0, calc(var(--dc-cut) * -1)) rotate(-45deg);
+}
+
+/* A panel that is itself a link. */
+a.dc-panel:hover,
+.dc-panel-link:hover {
+    background:
+        linear-gradient(var(--color-dc-raised), var(--color-dc-raised)) padding-box,
+        linear-gradient(135deg, var(--color-dc-green), var(--color-dc-edge-purple) 45%, rgba(98, 52, 223, 0.25) 70%, var(--color-dc-green)) border-box;
+    text-decoration: none;
+}
+
+a.dc-panel:focus-visible,
+.dc-panel-link:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -4px;
+}
+
+/* Board column (source .column) and its heading (source .column-head). */
+.dc-column {
+    min-height: 200px;
+    background: rgba(18, 10, 38, 0.72);
+    border-top: 2px solid var(--color-dc-purple-light);
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--dc-cut)), calc(100% - var(--dc-cut)) 100%, 0 100%);
+}
+
+.dc-column-blocked {
+    border-top-color: var(--color-dc-warning);
+}
+
+.dc-column-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    background: linear-gradient(180deg, rgba(86, 37, 215, 0.35), transparent);
+}
+
+.dc-column-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 4px 10px 14px;
+}
+
+/* Board card (source .card) and the running treatment (source .card.running, .running-dot). */
+.dc-card {
+    padding: 11px 12px 10px;
+    border: 1px solid transparent;
+    background:
+        linear-gradient(var(--color-dc-raised), var(--color-dc-raised)) padding-box,
+        linear-gradient(135deg, var(--color-dc-edge-green), var(--color-dc-edge-purple) 55%) border-box;
+    clip-path: polygon(var(--dc-cut-sm) 0, 100% 0, 100% calc(100% - var(--dc-cut-sm)), calc(100% - var(--dc-cut-sm)) 100%, 0 100%, 0 var(--dc-cut-sm));
+}
+
+.dc-card-running {
+    background:
+        linear-gradient(var(--color-dc-raised), var(--color-dc-raised)) padding-box,
+        linear-gradient(135deg, var(--color-dc-green), var(--color-dc-green-deep)) border-box;
+    box-shadow: var(--shadow-dc-glow-green);
+}
+
+.dc-running-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-top: 4px;
+    background: var(--color-dc-green);
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    animation: dc-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes dc-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dc-running-dot {
+        animation: none;
+    }
+}
+
+/* Empty states (source .empty), error blocks and list rows. */
+.dc-empty {
+    padding: 18px;
+    text-align: center;
+    color: var(--color-dc-muted);
+    border: 1px dashed rgba(98, 52, 223, 0.55);
+}
+
+.dc-error-block {
+    color: var(--color-dc-danger);
+    background: rgba(255, 122, 122, 0.1);
+    border-left: 2px solid var(--color-dc-danger);
+}
+
+.dc-danger-text {
+    color: var(--color-dc-danger);
+}
+
+.dc-success-text {
+    color: var(--color-dc-green);
+}
+
+/* Selectable list items (document and field pickers), source .list-item. */
+.dc-list-item {
+    border: 1px solid rgba(98, 52, 223, 0.45);
+    color: var(--color-dc-text);
+}
+
+.dc-list-item:hover {
+    background: rgba(86, 37, 215, 0.25);
+}
+
+.dc-list-item-active,
+.dc-list-item-active:hover {
+    background: rgba(86, 37, 215, 0.5);
+    border-color: rgba(98, 52, 223, 0.9);
+    box-shadow: inset 3px 0 0 var(--color-dc-green);
+}
+
+.dc-card-title:hover [data-flux-heading],
+.dc-card-title:hover {
+    color: var(--color-dc-green);
+    text-decoration: none;
 }

@@ -73,14 +73,14 @@ new #[Title('Project')] class extends Component {
 
 <div class="w-full">
     <div class="mb-4 flex flex-wrap items-center gap-3">
-        <flux:heading size="xl">{{ $project->name }}</flux:heading>
+        <flux:heading size="xl" level="1" class="dc-page-head">{{ $project->name }}</flux:heading>
         <flux:text class="text-xs">
-            <a href="{{ route('installations.show', $project->installation) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ $project->installation->name }}</a>
+            <a href="{{ route('installations.show', $project->installation) }}" wire:navigate class="dc-link">{{ $project->installation->name }}</a>
             · {{ __('Synced :time', ['time' => $project->synced_at?->diffForHumans() ?? __('never')]) }}
         </flux:text>
     </div>
 
-    <flux:navbar class="mb-6 border-b border-zinc-200 dark:border-zinc-700">
+    <flux:navbar class="mb-6 border-b border-dc-line">
         @foreach (['overview' => __('Overview'), 'documentation' => __('Documentation'), 'work-items' => __('Work Items'), 'features' => __('Features'), 'repos' => __('Repositories')] as $key => $label)
             <flux:navbar.item href="#" wire:click.prevent="$set('tab', '{{ $key }}')" :current="$tab === $key">{{ $label }}</flux:navbar.item>
         @endforeach
@@ -88,13 +88,13 @@ new #[Title('Project')] class extends Component {
 
     @if ($tab === 'overview')
         <div class="grid gap-6 lg:grid-cols-2">
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel>
                 <flux:heading size="lg" class="mb-2">{{ __('About') }}</flux:heading>
                 <x-markdown :content="$project->description" />
                 <flux:separator class="my-4" />
                 <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Remote repository') }}</dt>
-                    <dd><a href="{{ $project->remote_repo_url }}" target="_blank" rel="noopener noreferrer" class="break-all text-blue-600 underline dark:text-blue-400">{{ $project->remote_repo_url }}</a></dd>
+                    <dd><a href="{{ $project->remote_repo_url }}" target="_blank" rel="noopener noreferrer" class="break-all dc-link underline">{{ $project->remote_repo_url }}</a></dd>
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Active work items') }}</dt>
                     <dd>{{ $this->activeWorkItems->count() }}</dd>
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Active features') }}</dt>
@@ -104,7 +104,7 @@ new #[Title('Project')] class extends Component {
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Repository groups') }}</dt>
                     <dd>{{ $this->repos->pluck('repoGroup.name')->filter()->unique()->implode(', ') ?: '—' }}</dd>
                 </dl>
-            </div>
+            </x-panel>
         </div>
     @elseif ($tab === 'documentation')
         <div class="grid gap-6 lg:grid-cols-[14rem_1fr]">
@@ -113,7 +113,7 @@ new #[Title('Project')] class extends Component {
                     <button
                         type="button"
                         wire:click="$set('docField', '{{ $field }}')"
-                        class="flex w-full items-center justify-between rounded-lg border p-2 text-start text-sm transition {{ $docField === $field ? 'border-zinc-400 bg-zinc-100 dark:border-zinc-500 dark:bg-zinc-800' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700' }}"
+                        class="flex w-full items-center justify-between p-2 text-start text-sm transition {{ $docField === $field ? 'dc-list-item dc-list-item-active' : 'dc-list-item' }}"
                         wire:key="docfield-{{ $field }}"
                     >
                         <span class="font-medium capitalize">{{ $field }}</span>
@@ -124,8 +124,8 @@ new #[Title('Project')] class extends Component {
                 @endforeach
             </div>
 
-            <div class="min-w-0 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900" x-data>
-                <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-700">
+            <x-panel class="min-w-0" x-data>
+                <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-dc-line pb-3">
                     <flux:heading size="lg" class="capitalize">{{ $docField }}</flux:heading>
                     <div class="flex items-center gap-2">
                         <flux:button size="xs" variant="outline" wire:click="$toggle('viewSource')">
@@ -149,7 +149,7 @@ new #[Title('Project')] class extends Component {
                         <x-markdown :content="$this->documentationContent" />
                     </div>
                 @endif
-            </div>
+            </x-panel>
         </div>
     @elseif ($tab === 'work-items')
         <flux:table>
@@ -163,7 +163,7 @@ new #[Title('Project')] class extends Component {
                 @forelse ($this->workItemLinks as $link)
                     <flux:table.row wire:key="pwi-{{ $link->id }}">
                         <flux:table.cell>
-                            <a href="{{ route('work-items.show', $link->workItem) }}" wire:navigate class="font-medium text-blue-600 dark:text-blue-400">
+                            <a href="{{ route('work-items.show', $link->workItem) }}" wire:navigate class="font-medium dc-link">
                                 {{ $link->workItem?->display_number }}
                             </a>
                         </flux:table.cell>
@@ -193,7 +193,7 @@ new #[Title('Project')] class extends Component {
                 @forelse ($this->features as $feature)
                     <flux:table.row wire:key="pf-{{ $feature->id }}">
                         <flux:table.cell>
-                            <a href="{{ route('features.show', $feature) }}" wire:navigate class="font-medium text-blue-600 dark:text-blue-400">{{ Str::limit($feature->name, 50) }}</a>
+                            <a href="{{ route('features.show', $feature) }}" wire:navigate class="font-medium dc-link">{{ Str::limit($feature->name, 50) }}</a>
                         </flux:table.cell>
                         <flux:table.cell>{{ $feature->workItem?->display_number }}</flux:table.cell>
                         <flux:table.cell>

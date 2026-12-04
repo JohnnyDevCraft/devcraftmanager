@@ -37,11 +37,11 @@ new #[Title('Synchronization History')] class extends Component {
 <div class="w-full">
     @include('partials.installation-nav', ['installation' => $installation])
 
-    <div class="mb-6 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+    <x-panel class="mb-6">
         <flux:heading size="lg" class="mb-3">{{ __('Cursors') }}</flux:heading>
         <div class="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
             @forelse ($this->cursors as $cursor)
-                <div class="rounded-lg border border-zinc-200 p-2 dark:border-zinc-700">
+                <div class="border border-dc-line p-2">
                     <div class="font-medium">{{ $cursor->entity_type }}</div>
                     <flux:text class="text-xs">{{ __('Revision :rev', ['rev' => $cursor->last_applied_revision]) }}</flux:text>
                     <flux:text class="text-xs">
@@ -52,7 +52,7 @@ new #[Title('Synchronization History')] class extends Component {
                 <flux:text class="text-sm">{{ __('No synchronization cursors yet.') }}</flux:text>
             @endforelse
         </div>
-    </div>
+    </x-panel>
 
     <flux:table :paginate="$this->sessions">
         <flux:table.columns>

@@ -77,7 +77,7 @@ new #[Title('Work Items')] class extends Component {
             @foreach ($this->workItems as $workItem)
                 <flux:table.row wire:key="wi-{{ $workItem->id }}">
                     <flux:table.cell>
-                        <a href="{{ route('work-items.show', $workItem) }}" wire:navigate class="font-medium text-blue-600 dark:text-blue-400">
+                        <a href="{{ route('work-items.show', $workItem) }}" wire:navigate class="font-medium dc-link">
                             {{ $workItem->display_number }}
                         </a>
                     </flux:table.cell>

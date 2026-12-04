@@ -137,21 +137,24 @@ new #[Title('Feature Board')] class extends Component {
     <div class="flex gap-4 overflow-x-auto pb-4">
         @foreach ($this->board as $status => $features)
             @php $statusEnum = \App\Enums\FeatureStatus::from($status); @endphp
-            <div class="w-72 shrink-0">
-                <div class="mb-2 flex items-center gap-2">
+            <div @class(['dc-column w-72 shrink-0', 'dc-column-blocked' => $statusEnum === \App\Enums\FeatureStatus::Blocked])>
+                <div class="dc-column-head">
                     <flux:badge size="sm" :color="\App\Support\StatusColor::feature($statusEnum)">{{ $status }}</flux:badge>
                     <flux:text class="text-xs">{{ $features->count() }}</flux:text>
                 </div>
 
-                <div class="space-y-3">
+                <div class="dc-column-body">
                     @forelse ($features as $feature)
                         @php
                             $error = $feature->workItem?->hasActiveError() ? $feature->workItem->last_error : null;
                             $processing = $feature->is_active && $installation->isOnline();
                         @endphp
-                        <div class="rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900" wire:key="feature-{{ $feature->id }}">
+                        <div @class(['dc-card', 'dc-card-running' => $processing]) wire:key="feature-{{ $feature->id }}">
                             <div class="flex items-start justify-between gap-2">
-                                <a href="{{ route('features.show', $feature) }}" wire:navigate class="min-w-0">
+                                @if ($processing)
+                                    <span class="dc-running-dot" aria-hidden="true"></span>
+                                @endif
+                                <a href="{{ route('features.show', $feature) }}" wire:navigate class="dc-card-title min-w-0 flex-1">
                                     <flux:heading class="truncate">{{ $feature->name }}</flux:heading>
                                 </a>
                                 @if ($this->canManage)
@@ -184,7 +187,7 @@ new #[Title('Feature Board')] class extends Component {
                                             <span>{{ $feature->repoGroup()->name }}</span>
                                         @endif
                                         @if ($feature->branch)
-                                            <code class="max-w-full truncate rounded bg-zinc-100 px-1 dark:bg-zinc-800" title="{{ $feature->branch }}">{{ $feature->branch }}</code>
+                                            <code class="max-w-full truncate bg-dc-purple/30 px-1" title="{{ $feature->branch }}">{{ $feature->branch }}</code>
                                         @endif
                                     </div>
                                 @endif
@@ -204,13 +207,13 @@ new #[Title('Feature Board')] class extends Component {
                             </div>
 
                             @if ($error)
-                                <div class="mt-2 max-h-16 overflow-hidden rounded-lg bg-red-50 p-2 text-xs break-words text-red-700 dark:bg-red-950 dark:text-red-300" title="{{ Str::limit($error, 1000) }}">
+                                <div class="mt-2 max-h-16 overflow-hidden dc-error-block p-2 text-xs break-words" title="{{ Str::limit($error, 1000) }}">
                                     {{ Str::limit($error, 160) }}
                                 </div>
                             @endif
                         </div>
                     @empty
-                        <div class="rounded-xl border border-dashed border-zinc-200 p-4 text-center text-xs text-zinc-400 dark:border-zinc-700">
+                        <div class="dc-empty p-4 text-xs">
                             {{ __('Empty') }}
                         </div>
                     @endforelse

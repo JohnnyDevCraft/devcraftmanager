@@ -64,15 +64,15 @@ new #[Title('Installation')] class extends Component {
             [__('Blocked Features'), $this->stats['blocked_features'], route('installations.blocked', $installation)],
             [__('Open Directives'), $this->stats['open_directives'], route('installations.directives', $installation)],
         ] as [$label, $value, $href])
-            <a href="{{ $href }}" wire:navigate class="rounded-xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-500">
-                <flux:text class="text-xs uppercase tracking-wide">{{ $label }}</flux:text>
+            <a href="{{ $href }}" wire:navigate class="dc-panel dc-panel-link block">
+                <flux:text class="dc-label">{{ $label }}</flux:text>
                 <flux:heading size="xl" class="mt-1">{{ $value }}</flux:heading>
             </a>
         @endforeach
     </div>
 
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
-        <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+        <x-panel>
             <flux:heading size="lg">{{ __('Installation Details') }}</flux:heading>
             <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                 <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Hostname') }}</dt>
@@ -98,9 +98,9 @@ new #[Title('Installation')] class extends Component {
                     <flux:callout.text class="break-words">{{ Str::limit($installation->last_sync_error, 500) }}</flux:callout.text>
                 </flux:callout>
             @endif
-        </div>
+        </x-panel>
 
-        <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+        <x-panel>
             <flux:heading size="lg">{{ __('Remote Management') }}</flux:heading>
             <flux:text class="mt-2 text-sm">
                 {{ __('When remote directives are enabled, users and MCP clients can queue workflow actions that the DevCraft service executes on its next synchronization cycle. DevCraft Manager never runs agents itself.') }}
@@ -122,6 +122,6 @@ new #[Title('Installation')] class extends Component {
                 <flux:separator class="my-4" />
                 <flux:text class="text-sm">{{ $installation->description }}</flux:text>
             @endif
-        </div>
+        </x-panel>
     </div>
 </div>

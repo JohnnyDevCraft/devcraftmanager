@@ -46,7 +46,7 @@ new #[Title('Repositories')] class extends Component {
                 <flux:table.row wire:key="repo-{{ $repo->id }}">
                     <flux:table.cell class="font-medium"><code class="text-xs">{{ $repo->folder_name }}</code></flux:table.cell>
                     <flux:table.cell>
-                        <a href="{{ route('projects.show', $repo->project) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ $repo->project?->name }}</a>
+                        <a href="{{ route('projects.show', $repo->project) }}" wire:navigate class="dc-link">{{ $repo->project?->name }}</a>
                     </flux:table.cell>
                     <flux:table.cell>{{ $repo->repoGroup?->name ?? '—' }}</flux:table.cell>
                     <flux:table.cell>{{ $repo->active_features_count }}</flux:table.cell>

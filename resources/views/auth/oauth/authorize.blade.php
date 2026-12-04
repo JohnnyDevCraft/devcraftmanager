@@ -6,14 +6,14 @@
         />
 
         @if (count($scopes) > 0)
-            <div class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+            <x-panel>
                 <flux:heading size="sm" class="mb-2">{{ __('This application will be able to:') }}</flux:heading>
                 <ul class="list-disc space-y-1 ps-5 text-sm text-zinc-600 dark:text-zinc-400">
                     @foreach ($scopes as $scope)
                         <li>{{ $scope->description }}</li>
                     @endforeach
                 </ul>
-            </div>
+            </x-panel>
         @endif
 
         <div class="flex gap-3">

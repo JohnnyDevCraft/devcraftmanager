@@ -142,7 +142,7 @@ new #[Title('Feature')] class extends Component {
 <div class="w-full">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 flex-wrap items-center gap-3">
-            <flux:heading size="xl" class="truncate">{{ $feature->name }}</flux:heading>
+            <flux:heading size="xl" level="1" class="dc-page-head truncate">{{ $feature->name }}</flux:heading>
             <flux:badge :color="\App\Support\StatusColor::feature($feature->status)">{{ $feature->status->value }}</flux:badge>
             @if ($feature->is_active && $feature->installation->isOnline())
                 <flux:badge color="amber" icon="bolt">{{ __('Processing') }}</flux:badge>
@@ -168,13 +168,13 @@ new #[Title('Feature')] class extends Component {
     </div>
 
     <flux:text class="mb-4 text-sm">
-        <a href="{{ route('installations.show', $feature->installation) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ $feature->installation->name }}</a>
-        · <a href="{{ route('work-items.show', $feature->workItem) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ $feature->workItem?->display_number }}</a>
-        · <a href="{{ route('projects.show', $feature->project) }}" wire:navigate class="text-blue-600 dark:text-blue-400">{{ $feature->project?->name }}</a>
+        <a href="{{ route('installations.show', $feature->installation) }}" wire:navigate class="dc-link">{{ $feature->installation->name }}</a>
+        · <a href="{{ route('work-items.show', $feature->workItem) }}" wire:navigate class="dc-link">{{ $feature->workItem?->display_number }}</a>
+        · <a href="{{ route('projects.show', $feature->project) }}" wire:navigate class="dc-link">{{ $feature->project?->name }}</a>
         · {{ __('Synced :time', ['time' => $feature->synced_at?->diffForHumans() ?? __('never')]) }}
     </flux:text>
 
-    <flux:navbar class="mb-6 border-b border-zinc-200 dark:border-zinc-700">
+    <flux:navbar class="mb-6 border-b border-dc-line">
         @foreach (['overview' => __('Overview'), 'documents' => __('Documents'), 'logs' => __('Comments & Logs'), 'history' => __('History')] as $key => $label)
             <flux:navbar.item href="#" wire:click.prevent="$set('tab', '{{ $key }}')" :current="$tab === $key">{{ $label }}</flux:navbar.item>
         @endforeach
@@ -182,11 +182,11 @@ new #[Title('Feature')] class extends Component {
 
     @if ($tab === 'overview')
         <div class="grid gap-6 lg:grid-cols-2">
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel>
                 <flux:heading size="lg" class="mb-2">{{ __('Description') }}</flux:heading>
                 <x-markdown :content="$feature->description" />
-            </div>
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            </x-panel>
+            <x-panel>
                 <flux:heading size="lg" class="mb-2">{{ __('Details') }}</flux:heading>
                 <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Repository') }}</dt>
@@ -204,7 +204,7 @@ new #[Title('Feature')] class extends Component {
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Pull request') }}</dt>
                     <dd>
                         @if ($feature->pull_request_url)
-                            <a href="{{ $feature->pull_request_url }}" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline dark:text-blue-400 break-all">{{ $feature->pull_request_url }}</a>
+                            <a href="{{ $feature->pull_request_url }}" target="_blank" rel="noopener noreferrer" class="dc-link underline break-all">{{ $feature->pull_request_url }}</a>
                         @else
                             —
                         @endif
@@ -218,7 +218,7 @@ new #[Title('Feature')] class extends Component {
                         <dd>{{ $feature->complete_date->toDayDateTimeString() }}</dd>
                     @endif
                 </dl>
-            </div>
+            </x-panel>
         </div>
     @elseif ($tab === 'documents')
         <div class="grid gap-6 lg:grid-cols-[16rem_1fr]">
@@ -227,7 +227,7 @@ new #[Title('Feature')] class extends Component {
                     <button
                         type="button"
                         wire:click="$set('doc', '{{ $document->id }}')"
-                        class="w-full rounded-lg border p-2 text-start text-sm transition {{ $doc === $document->id ? 'border-zinc-400 bg-zinc-100 dark:border-zinc-500 dark:bg-zinc-800' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700' }}"
+                        class="w-full p-2 text-start text-sm transition {{ $doc === $document->id ? 'dc-list-item dc-list-item-active' : 'dc-list-item' }}"
                         wire:key="doc-{{ $document->id }}"
                     >
                         <div class="font-medium">{{ $document->type->value }}</div>
@@ -243,9 +243,9 @@ new #[Title('Feature')] class extends Component {
                 @endforelse
             </div>
 
-            <div class="min-w-0 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel class="min-w-0">
                 @if ($this->selectedDocument)
-                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3 dark:border-zinc-700">
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-dc-line pb-3">
                         <div>
                             <flux:heading size="lg">{{ $this->selectedDocument->type->value }}</flux:heading>
                             <flux:text class="text-xs">
@@ -280,12 +280,12 @@ new #[Title('Feature')] class extends Component {
                 @else
                     <flux:text class="text-sm">{{ __('Select a document to view its contents. Documents are read-only in Manager.') }}</flux:text>
                 @endif
-            </div>
+            </x-panel>
         </div>
     @elseif ($tab === 'logs')
         <div class="space-y-3">
             @forelse ($this->logs as $log)
-                <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900" wire:key="log-{{ $log->id }}">
+                <x-panel wire:key="log-{{ $log->id }}">
                     <div class="flex flex-wrap items-center gap-2 text-sm">
                         <flux:badge size="sm" :color="match ($log->type->value) {
                             'Block' => 'red',
@@ -302,14 +302,14 @@ new #[Title('Feature')] class extends Component {
                     @if (filled($log->content))
                         <div class="mt-2"><x-markdown :content="$log->content" /></div>
                     @endif
-                </div>
+                </x-panel>
             @empty
                 <flux:text class="text-sm">{{ __('No comments or workflow logs synchronized yet.') }}</flux:text>
             @endforelse
         </div>
     @elseif ($tab === 'history')
         <div class="grid gap-6 lg:grid-cols-2">
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel>
                 <flux:heading size="lg" class="mb-3">{{ __('Workflow Transitions') }}</flux:heading>
                 <div class="space-y-2 text-sm">
                     @forelse ($this->history as $entry)
@@ -326,9 +326,9 @@ new #[Title('Feature')] class extends Component {
                         <flux:text class="text-sm">{{ __('No transitions observed yet.') }}</flux:text>
                     @endforelse
                 </div>
-            </div>
+            </x-panel>
 
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
+            <x-panel>
                 <flux:heading size="lg" class="mb-3">{{ __('Directives') }}</flux:heading>
                 <div class="space-y-2 text-sm">
                     @forelse ($this->directiveHistory as $directive)
@@ -343,7 +343,7 @@ new #[Title('Feature')] class extends Component {
                         <flux:text class="text-sm">{{ __('No directives yet.') }}</flux:text>
                     @endforelse
                 </div>
-            </div>
+            </x-panel>
         </div>
     @endif
 
