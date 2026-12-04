@@ -233,15 +233,12 @@ new class extends Component {
                 <div class="flex justify-center">
                     <div class="relative w-64 overflow-hidden border rounded-lg border-stone-200 dark:border-stone-700 aspect-square">
                         @empty($qrCodeSvg)
-                            <div class="absolute inset-0 flex items-center justify-center bg-white dark:bg-stone-700 animate-pulse">
+                            <div class="absolute inset-0 flex items-center justify-center bg-zinc-800 animate-pulse">
                                 <flux:icon.loading/>
                             </div>
                         @else
-                            <div x-data class="flex items-center justify-center h-full p-4">
-                                <div
-                                    class="bg-white p-3 rounded"
-                                    :style="($flux.appearance === 'dark' || ($flux.appearance === 'system' && $flux.dark)) ? 'filter: invert(1) brightness(1.5)' : ''"
-                                >
+                            <div class="flex items-center justify-center h-full p-4">
+                                <div class="p-3" style="background-color: #fff; color: #000;">
                                     {!! $qrCodeSvg !!}
                                 </div>
                             </div>
