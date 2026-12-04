@@ -262,3 +262,141 @@ select:focus[data-flux-control] {
     background: linear-gradient(90deg, var(--color-dc-purple-light) 0 50%, var(--color-dc-green) 50% 100%);
     box-shadow: 0 0 8px rgba(34, 216, 95, 0.35);
 }
+
+/* ---- shell: sidebar (source .sidenav), mobile header ------------------------------------------------------------ */
+
+.dc-sidenav,
+[data-flux-sidebar].dc-sidenav {
+    background: linear-gradient(180deg, rgba(25, 4, 73, 0.92), rgba(18, 10, 38, 0.95));
+    border-right: 1px solid var(--color-dc-edge-purple);
+    box-shadow: var(--shadow-dc-glow-purple);
+}
+
+/* On mobile the sidebar overlays the page, so it needs an opaque fill. */
+[data-flux-sidebar][data-flux-sidebar-on-mobile].dc-sidenav {
+    background: linear-gradient(180deg, #190449, #120A26);
+}
+
+[data-flux-sidebar] [data-flux-sidebar-item] {
+    height: auto;
+    min-height: 2rem;
+    padding: 9px 12px;
+    margin: 2px 0;
+    color: var(--color-dc-text);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border: 0;
+    clip-path: polygon(var(--dc-cut-sm) 0, 100% 0, 100% calc(100% - var(--dc-cut-sm)), calc(100% - var(--dc-cut-sm)) 100%, 0 100%, 0 var(--dc-cut-sm));
+}
+
+[data-flux-sidebar] [data-flux-sidebar-item] [data-content] {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+[data-flux-sidebar] [data-flux-sidebar-item]:hover {
+    background: rgba(86, 37, 215, 0.35);
+    color: var(--color-dc-text);
+}
+
+/* Active item: purple gradient with a 3px green inset bar. Only the text colour sits on purple. */
+[data-flux-sidebar] [data-flux-sidebar-item][data-current],
+[data-flux-sidebar] [data-flux-sidebar-item][data-current]:hover {
+    background: linear-gradient(90deg, var(--color-dc-purple) 0%, var(--color-dc-purple-deep) 100%);
+    box-shadow: inset 3px 0 0 var(--color-dc-green);
+    color: var(--color-dc-text);
+    border: 0;
+}
+
+/* Clipped items cut off an outer outline, so focus is drawn inside. */
+[data-flux-sidebar] [data-flux-sidebar-item]:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -3px;
+}
+
+/* Group headings follow the source .label. */
+[data-flux-sidebar-group] > div:first-child:not(:has([data-flux-sidebar-item])) {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-dc-muted);
+}
+
+[data-flux-header] {
+    background: linear-gradient(180deg, rgba(25, 4, 73, 0.92), rgba(18, 10, 38, 0.95));
+    border-bottom: 1px solid var(--color-dc-edge-purple);
+}
+
+/* ---- installation tabs (source .tab) ---------------------------------------------------------------------------- */
+
+[data-flux-navbar] {
+    border-bottom: 1px solid rgba(98, 52, 223, 0.45);
+}
+
+[data-flux-navbar] [data-flux-navbar-items] {
+    position: relative;
+    padding: 8px 14px;
+    color: var(--color-dc-muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+[data-flux-navbar] [data-flux-navbar-items] [data-content] {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+[data-flux-navbar] [data-flux-navbar-items]:hover {
+    color: var(--color-dc-text);
+    background: transparent;
+}
+
+[data-flux-navbar] [data-flux-navbar-items][data-current],
+[data-flux-navbar] [data-flux-navbar-items][data-current]:hover {
+    color: var(--color-dc-text);
+    background: linear-gradient(180deg, rgba(86, 37, 215, 0.55), rgba(86, 37, 215, 0.2));
+    box-shadow: inset 0 -2px 0 var(--color-dc-green);
+}
+
+/* The source draws the active bar inside the tab; Flux's own bar sits below it. */
+[data-flux-navbar] [data-flux-navbar-items][data-current]::after {
+    display: none;
+}
+
+[data-flux-navbar] [data-flux-navbar-items]:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -2px;
+}
+
+/* ---- settings navigation (source .list-item) -------------------------------------------------------------------- */
+
+[data-flux-navlist] [data-flux-navlist-item] {
+    height: auto;
+    padding: 9px 16px;
+    color: var(--color-dc-text);
+    border: 0;
+    box-shadow: none;
+}
+
+[data-flux-navlist] [data-flux-navlist-item]:hover {
+    background: rgba(86, 37, 215, 0.25);
+    color: var(--color-dc-text);
+}
+
+[data-flux-navlist] [data-flux-navlist-item][data-current],
+[data-flux-navlist] [data-flux-navlist-item][data-current]:hover {
+    background: rgba(86, 37, 215, 0.5);
+    box-shadow: inset 3px 0 0 var(--color-dc-green);
+    color: var(--color-dc-text);
+    border: 0;
+}
+
+[data-flux-navlist] [data-flux-navlist-item]:focus-visible {
+    outline: 2px solid var(--color-dc-green);
+    outline-offset: -2px;
+}

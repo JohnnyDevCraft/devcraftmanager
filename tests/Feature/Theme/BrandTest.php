@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Installation;
 use App\Models\User;
 use Laravel\Fortify\Features;
 use Laravel\Passport\Database\Factories\ClientFactory;
@@ -92,4 +93,34 @@ test('head links the DevCraft icons', function () {
         ->assertSee('href="/favicon.svg"', false)
         ->assertSee('href="/favicon.ico"', false)
         ->assertSee('href="/apple-touch-icon.png"', false);
+});
+
+test('every sidebar navigation item is still present', function () {
+    $user = User::factory()->create(['name' => 'Ada Lovelace']);
+    $installation = Installation::factory()->online()->create(['owner_user_id' => $user->id, 'name' => 'Ada Workstation']);
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSeeInOrder(['Platform', 'Dashboard', 'Blocked Work', 'Installations', 'Ada Workstation'])
+        ->assertSee('href="'.route('dashboard').'"', false)
+        ->assertSee('href="'.route('blocked').'"', false)
+        ->assertSee('href="'.route('installations.show', $installation).'"', false)
+        ->assertSee('data-test="sidebar-menu-button"', false)
+        ->assertSee('Ada Lovelace')
+        ->assertSee('data-test="logout-button"', false);
+});
+
+test('installation navigation keeps every tab', function () {
+    $user = User::factory()->create();
+    $installation = Installation::factory()->online()->create(['owner_user_id' => $user->id]);
+
+    $response = $this->actingAs($user)
+        ->get(route('installations.show', $installation))
+        ->assertOk()
+        ->assertSeeInOrder(['Overview', 'Feature Board', 'Work Items', 'Projects', 'Repo Groups', 'Repositories', 'Blocked Work', 'Directives', 'Sync History']);
+
+    foreach (['show', 'board', 'work-items', 'projects', 'repo-groups', 'repos', 'blocked', 'directives', 'sync-history'] as $tab) {
+        $response->assertSee('href="'.route('installations.'.$tab, $installation).'"', false);
+    }
 });
