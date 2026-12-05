@@ -1,10 +1,10 @@
 <?php
 
 use App\Concerns\ProfileValidationRules;
+use App\Support\VerificationResendThrottle;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
@@ -53,7 +53,7 @@ new #[Title('Profile settings')] class extends Component {
     /**
      * Queue a new verification email for the current user, at most six per minute.
      */
-    public function resendVerificationNotification(): void
+    public function resendVerificationNotification(VerificationResendThrottle $throttle): void
     {
         $user = Auth::user();
 
@@ -63,17 +63,15 @@ new #[Title('Profile settings')] class extends Component {
             return;
         }
 
-        $rateLimitKey = 'verification-resend:'.$user->getKey();
-
-        if (RateLimiter::tooManyAttempts($rateLimitKey, 6)) {
+        if ($throttle->tooManyAttempts($user)) {
             $this->addError('verification', __('Too many requests. Please wait :seconds seconds before requesting another email.', [
-                'seconds' => RateLimiter::availableIn($rateLimitKey),
+                'seconds' => $throttle->availableIn($user),
             ]));
 
             return;
         }
 
-        RateLimiter::hit($rateLimitKey, 60);
+        $throttle->hit($user);
 
         $user->sendEmailVerificationNotification();
 

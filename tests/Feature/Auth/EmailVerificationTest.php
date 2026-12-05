@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
+use Livewire\Livewire;
 
 beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::emailVerification());
@@ -207,4 +208,46 @@ test('unverified users are kept out of verified pages but can open their profile
     $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
     $this->get(route('security.edit'))->assertRedirect(route('verification.notice'));
     $this->get(route('profile.edit'))->assertOk();
+});
+
+test('the notice page and profile resends share one limit for each user', function () {
+    $user = User::factory()->unverified()->create();
+    Notification::fake();
+    $this->actingAs($user);
+    $profile = Livewire::test('pages::settings.profile');
+    foreach (range(1, 3) as $attempt) {
+        $profile->call('resendVerificationNotification')->assertHasNoErrors();
+        $this->post(route('verification.send'))->assertRedirect();
+    }
+
+    $noticeResponse = $this->post(route('verification.send'));
+    $profile->call('resendVerificationNotification');
+
+    $noticeResponse->assertTooManyRequests();
+    $profile->assertHasErrors('verification');
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 6);
+});
+
+test('verification resends are capped at twenty a day for each user', function () {
+    $user = User::factory()->unverified()->create();
+    Notification::fake();
+    $this->actingAs($user);
+    foreach (range(1, 20) as $attempt) {
+        if ($attempt % 6 === 1) {
+            $this->travel(61)->seconds();
+        }
+        $this->post(route('verification.send'))->assertRedirect();
+    }
+    $this->travel(61)->seconds();
+
+    $noticeResponse = $this->post(route('verification.send'));
+    $profile = Livewire::test('pages::settings.profile')->call('resendVerificationNotification');
+
+    $noticeResponse->assertTooManyRequests();
+    $profile->assertHasErrors('verification');
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 20);
+
+    $this->travel(1)->days();
+    $this->post(route('verification.send'))->assertRedirect();
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 21);
 });
