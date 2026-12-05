@@ -7,6 +7,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Support\Facades\Log;
+use Resend\Exceptions\ErrorException as ResendErrorException;
 use Throwable;
 
 /**
@@ -50,17 +51,20 @@ class QueuedVerifyEmail extends VerifyEmail implements ShouldQueueAfterCommit
      *
      * The provider's message is deliberately left out because it can contain an
      * address or domain; only its error type and HTTP status are kept.
+     * `provider_status` is the SDK's error code, which is the HTTP status unless
+     * Resend's error body carries its own `code` field.
      */
     public function failed(?Throwable $exception): void
     {
         $providerError = $exception?->getPrevious();
+        $providerError = $providerError instanceof ResendErrorException ? $providerError : null;
 
         Log::error('Verification email failed permanently', [
             'user_id' => $this->userId,
             'notification' => static::class,
             'exception' => $exception === null ? null : $exception::class,
-            'provider_error_type' => $providerError !== null && method_exists($providerError, 'getErrorType') ? $providerError->getErrorType() : null,
-            'provider_status' => $providerError !== null && method_exists($providerError, 'getErrorCode') ? $providerError->getErrorCode() : null,
+            'provider_error_type' => $providerError?->getErrorType(),
+            'provider_status' => $providerError?->getErrorCode(),
         ]);
     }
 }

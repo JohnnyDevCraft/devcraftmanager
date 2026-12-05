@@ -216,8 +216,9 @@ test('a failed verification job can be retried from failed jobs', function () {
 });
 
 test('a permanent failure leaks no key, signed link or address', function () {
-    FakeResendTransporter::install()->failNext(3);
+    $resend = FakeResendTransporter::install();
     $user = registerUserOnDatabaseQueue();
+    $resend->failNext(3, 'validation_error', 422, "Invalid `to` field: {$user->email}");
     $this->freezeTime();
     $failureContext = null;
     Log::spy();
