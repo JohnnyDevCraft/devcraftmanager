@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Notifications\QueuedVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -70,6 +71,14 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable,
     public function installationMemberships(): HasMany
     {
         return $this->hasMany(InstallationUser::class);
+    }
+
+    /**
+     * Queue the verification email so it is delivered by a worker after the request commits.
+     */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new QueuedVerifyEmail($this->getKey()));
     }
 
     /**

@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\User;
+use App\Notifications\QueuedVerifyEmail;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Laravel\Fortify\Features;
 
@@ -77,4 +79,27 @@ test('already verified user visiting verification link is redirected without fir
 
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
     Event::assertNotDispatched(Verified::class);
+});
+
+test('an unverified user can request a new verification email from the notice page', function () {
+    $user = User::factory()->unverified()->create();
+    Notification::fake();
+
+    $response = $this->actingAs($user)
+        ->from(route('verification.notice'))
+        ->post(route('verification.send'));
+
+    $response->assertRedirect(route('verification.notice'))
+        ->assertSessionHas('status', 'verification-link-sent');
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 1);
+});
+
+test('a verified user requesting a new verification email is redirected and sent nothing', function () {
+    $user = User::factory()->create();
+    Notification::fake();
+
+    $response = $this->actingAs($user)->post(route('verification.send'));
+
+    $response->assertRedirect(route('dashboard', absolute: false));
+    Notification::assertNothingSent();
 });
