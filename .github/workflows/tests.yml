@@ -51,5 +51,10 @@ jobs:
       - name: Setup Application
         run: composer setup
 
+      # Passport's encryption keys are gitignored, so a fresh checkout has none
+      # and every test that issues or checks an access token fails without them.
+      - name: Generate Passport Keys
+        run: php artisan passport:keys --no-interaction
+
       - name: Run CI Checks
         run: composer ci:check
