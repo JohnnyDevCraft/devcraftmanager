@@ -11,8 +11,10 @@ use Illuminate\Notifications\Events\NotificationSkipped;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\Support\FakeResendTransporter;
 
 /**
@@ -140,4 +142,97 @@ test('the link from the sent email verifies the intended account', function () {
     $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
     expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
     Event::assertDispatched(Verified::class);
+});
+
+/**
+ * Run the worker until the verification job has used all three attempts against a failing provider.
+ */
+function exhaustVerificationAttempts(): void
+{
+    runQueueWorkerOnce();
+    test()->travel(10)->seconds();
+    runQueueWorkerOnce();
+    test()->travel(60)->seconds();
+    runQueueWorkerOnce();
+}
+
+test('a failed send is retried after 10 then 60 seconds', function () {
+    FakeResendTransporter::install()->failNext(3);
+    registerUserOnDatabaseQueue();
+    $this->freezeTime();
+
+    runQueueWorkerOnce();
+
+    $job = DB::table('jobs')->sole();
+    expect($job->attempts)->toBe(1)
+        ->and($job->available_at)->toBe(now()->addSeconds(10)->getTimestamp());
+
+    $this->travel(10)->seconds();
+    runQueueWorkerOnce();
+
+    $job = DB::table('jobs')->sole();
+    expect($job->attempts)->toBe(2)
+        ->and($job->available_at)->toBe(now()->addSeconds(60)->getTimestamp());
+});
+
+test('the third failure moves the job to failed jobs and logs one sanitized entry', function () {
+    FakeResendTransporter::install()->failNext(3);
+    $user = registerUserOnDatabaseQueue();
+    $jobUuid = json_decode(DB::table('jobs')->sole()->payload, true)['uuid'];
+    $this->freezeTime();
+    Log::spy();
+
+    exhaustVerificationAttempts();
+
+    $this->assertDatabaseCount('jobs', 0);
+    $this->assertDatabaseHas('failed_jobs', ['uuid' => $jobUuid]);
+    $this->assertDatabaseCount('failed_jobs', 1);
+    Log::shouldHaveReceived('error')
+        ->with('Verification email failed permanently', [
+            'user_id' => $user->id,
+            'notification' => QueuedVerifyEmail::class,
+            'exception' => TransportException::class,
+            'provider_error_type' => 'application_error',
+            'provider_status' => 500,
+        ])
+        ->once();
+});
+
+test('a failed verification job can be retried from failed jobs', function () {
+    $resend = FakeResendTransporter::install()->failNext(3);
+    $user = registerUserOnDatabaseQueue();
+    $jobUuid = json_decode(DB::table('jobs')->sole()->payload, true)['uuid'];
+    $this->freezeTime();
+    exhaustVerificationAttempts();
+
+    $this->artisan('queue:retry', ['id' => [$jobUuid]])->assertSuccessful();
+    runQueueWorkerOnce();
+
+    expect($resend->sentEmails())->toHaveCount(1)
+        ->and($resend->sentEmails()[0]['to'])->toBe([$user->email]);
+    $this->assertDatabaseCount('failed_jobs', 0);
+    $this->assertDatabaseCount('jobs', 0);
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+});
+
+test('a permanent failure leaks no key, signed link or address', function () {
+    FakeResendTransporter::install()->failNext(3);
+    $user = registerUserOnDatabaseQueue();
+    $this->freezeTime();
+    $failureContext = null;
+    Log::spy();
+    Log::shouldReceive('error')
+        ->with('Verification email failed permanently', Mockery::capture($failureContext));
+
+    exhaustVerificationAttempts();
+
+    expect($failureContext)->toBeArray();
+    $failedJob = DB::table('failed_jobs')->sole();
+    $loggedContext = json_encode($failureContext, JSON_THROW_ON_ERROR);
+    foreach ([$loggedContext, $failedJob->payload, $failedJob->exception] as $recorded) {
+        expect($recorded)
+            ->not->toContain(FakeResendTransporter::API_KEY)
+            ->not->toContain('signature=');
+    }
+    expect($loggedContext)->not->toContain($user->email);
 });
