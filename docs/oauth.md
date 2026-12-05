@@ -29,6 +29,33 @@ php artisan passport:client --public --name="DevCraft Desktop" --redirect_uri="h
 4. The desktop app exchanges the code at `POST /oauth/token` with `grant_type=authorization_code` and the `code_verifier`, then securely hands the resulting access + refresh tokens to the local DevCraft service.
 5. The **DevCraft service refreshes credentials independently** of the desktop UI with `grant_type=refresh_token` at `POST /oauth/token`.
 
+### Desktop client discovery
+
+A desktop installation learns the public client id from the server it connects to, instead of shipping it:
+
+```http
+GET /api/v1/oauth/desktop-client
+```
+
+```json
+{
+  "client_id": "9f1c…",
+  "authorize_url": "https://<app-domain>/oauth/authorize",
+  "token_url": "https://<app-domain>/oauth/token",
+  "redirect_uri": "http://127.0.0.1:53682/callback",
+  "scopes": ["sync"],
+  "pkce": "S256",
+  "protocol_version": "1",
+  "capabilities": []
+}
+```
+
+- The endpoint is unauthenticated and throttled per IP (`DEVCRAFT_DESKTOP_CLIENT_REQUESTS_PER_MINUTE`, default 30).
+- Set `DEVCRAFT_DESKTOP_CLIENT_ID` to the id printed by the `passport:client --public` command above. The URLs are built from `APP_URL`.
+- It answers `404 {"message": "Desktop client is not configured."}` unless that id names an existing, non-revoked, public (no secret) client whose only redirect is `http://127.0.0.1:53682/callback`.
+- It returns only the fields above: never secrets, users, installations or other clients.
+- `capabilities` comes from `DEVCRAFT_SYNC_CAPABILITIES` (comma-separated, empty by default). Set `safe-full-sync` only once Full and Reconciliation sessions are safe (WI-129 problem 1); desktop installations run Full sync only when it is listed.
+
 ## Installation grant binding
 
 When a service calls `POST /api/v1/installations/register`, Manager stores an `installation_oauth_grants` row binding:

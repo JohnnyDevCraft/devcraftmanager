@@ -120,12 +120,41 @@ components:
         completed_at: { type: [string, "null"], format: date-time }
         last_error: { type: [string, "null"] }
         result: { type: [object, "null"] }
+    DesktopClient:
+      type: object
+      additionalProperties: false
+      required: [client_id, authorize_url, token_url, redirect_uri, scopes, pkce, protocol_version, capabilities]
+      properties:
+        client_id: { type: string, format: uuid, description: The public (no secret) Passport client for DevCraft desktop installations. }
+        authorize_url: { type: string, format: uri, description: "Built from APP_URL: {APP_URL}/oauth/authorize." }
+        token_url: { type: string, format: uri, description: "Built from APP_URL: {APP_URL}/oauth/token." }
+        redirect_uri: { type: string, const: "http://127.0.0.1:53682/callback" }
+        scopes: { type: array, items: { type: string }, example: [sync] }
+        pkce: { type: string, const: S256 }
+        protocol_version: { type: string, example: "1" }
+        capabilities:
+          type: array
+          items: { type: string }
+          description: Server capabilities from DEVCRAFT_SYNC_CAPABILITIES. Empty by default; `safe-full-sync` means Full and Reconciliation sessions are safe to run.
     Error:
       type: object
       properties:
         message: { type: string }
         errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
 paths:
+  /oauth/desktop-client:
+    get:
+      summary: Discover the public desktop OAuth client
+      description: >
+        Unauthenticated and throttled per IP (DEVCRAFT_DESKTOP_CLIENT_REQUESTS_PER_MINUTE, default 30).
+        Returns the one client named by DEVCRAFT_DESKTOP_CLIENT_ID only when it exists, is not revoked,
+        is public (no secret) and registers exactly the desktop redirect. Never returns secrets, users,
+        installations or other clients.
+      security: []
+      responses:
+        "200": { description: OK., content: { application/json: { schema: { $ref: "#/components/schemas/DesktopClient" } } } }
+        "404": { description: "Desktop client is not configured.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: Too many requests. }
   /installations/register:
     post:
       summary: Register or re-register a DevCraft installation
