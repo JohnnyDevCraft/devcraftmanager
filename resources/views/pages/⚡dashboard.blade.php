@@ -27,7 +27,7 @@ new #[Title('Dashboard')] class extends Component {
 }; ?>
 
 <div class="flex h-full w-full flex-1 flex-col gap-6">
-    <flux:heading size="xl">{{ __('Global Dashboard') }}</flux:heading>
+    <flux:heading size="xl" level="1" class="dc-page-head">{{ __('Global Dashboard') }}</flux:heading>
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ([
@@ -36,11 +36,11 @@ new #[Title('Dashboard')] class extends Component {
             ['label' => __('Active Features'), 'value' => $this->metrics['active_features'], 'hint' => __(':count blocked', ['count' => $this->metrics['blocked_features']])],
             ['label' => __('Open Directives'), 'value' => $this->metrics['pending_directives'], 'hint' => __(':count failed', ['count' => $this->metrics['failed_directives']])],
         ] as $card)
-            <div class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
-                <flux:text class="text-xs uppercase tracking-wide">{{ $card['label'] }}</flux:text>
+            <x-panel>
+                <flux:text class="dc-label">{{ $card['label'] }}</flux:text>
                 <flux:heading size="xl" class="mt-1">{{ $card['value'] }}</flux:heading>
                 <flux:text class="mt-1 text-xs">{{ $card['hint'] }}</flux:text>
-            </div>
+            </x-panel>
         @endforeach
     </div>
 
@@ -61,7 +61,7 @@ new #[Title('Dashboard')] class extends Component {
             <flux:heading size="lg" class="mb-3">{{ __('Connected Installations') }}</flux:heading>
 
             @if ($this->installations->isEmpty())
-                <div class="rounded-xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-600">
+                <div class="dc-empty p-8">
                     <flux:heading size="lg">{{ __('No installations yet') }}</flux:heading>
                     <flux:text class="mt-2">
                         {{ __('Connect a DevCraft SDLC installation by signing in from the DevCraft desktop application. It will register itself and start synchronizing within a minute.') }}
@@ -72,7 +72,7 @@ new #[Title('Dashboard')] class extends Component {
                     @foreach ($this->installations as $installation)
                         @php $status = $installation->status(); @endphp
                         <a href="{{ route('installations.show', $installation) }}" wire:navigate
-                           class="rounded-xl border border-zinc-200 bg-white p-4 transition hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-500">
+                           class="dc-panel dc-panel-link block">
                             <div class="flex items-center justify-between gap-2">
                                 <flux:heading>{{ $installation->name }}</flux:heading>
                                 <flux:badge size="sm" :color="\App\Support\StatusColor::installation($status)">{{ $status->value }}</flux:badge>
@@ -96,7 +96,7 @@ new #[Title('Dashboard')] class extends Component {
             <flux:heading size="lg" class="mb-3">{{ __('Recent Activity') }}</flux:heading>
             <div class="space-y-2">
                 @forelse ($this->activity as $entry)
-                    <div class="rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-700">
+                    <div class="border border-dc-line p-3 text-sm">
                         <div class="flex items-center gap-2">
                             <flux:icon :name="$entry['type'] === 'directive' ? 'bolt' : 'arrow-path'" variant="micro" class="text-zinc-400" />
                             <span class="truncate">{{ $entry['description'] }}</span>

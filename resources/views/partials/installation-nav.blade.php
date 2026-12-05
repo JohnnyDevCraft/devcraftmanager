@@ -4,7 +4,7 @@
 
 <div class="mb-6 flex flex-col gap-4">
     <div class="flex flex-wrap items-center gap-3">
-        <flux:heading size="xl">{{ $installation->name }}</flux:heading>
+        <flux:heading size="xl" level="1" class="dc-page-head">{{ $installation->name }}</flux:heading>
         <flux:badge size="sm" :color="\App\Support\StatusColor::installation($installationStatus)">
             {{ $installationStatus->value }}
         </flux:badge>
@@ -20,7 +20,7 @@
         @endif
     </div>
 
-    <flux:navbar scrollable class="-mx-2 border-b border-zinc-200 dark:border-zinc-700">
+    <flux:navbar scrollable class="-mx-2 border-b border-dc-line">
         <flux:navbar.item :href="route('installations.show', $installation)" :current="request()->routeIs('installations.show')" wire:navigate>{{ __('Overview') }}</flux:navbar.item>
         <flux:navbar.item :href="route('installations.board', $installation)" :current="request()->routeIs('installations.board')" wire:navigate>{{ __('Feature Board') }}</flux:navbar.item>
         <flux:navbar.item :href="route('installations.work-items', $installation)" :current="request()->routeIs('installations.work-items')" wire:navigate>{{ __('Work Items') }}</flux:navbar.item>
