@@ -2,14 +2,18 @@
 
 use App\Models\User;
 use App\Notifications\QueuedVerifyEmail;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
+use Illuminate\Http\Request;
 use Illuminate\Mail\Transport\ResendTransport;
 use Illuminate\Notifications\Events\NotificationSkipped;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
+use Tests\Support\FakeResendTransporter;
 
 /**
  * Register a user through the real Fortify route with the database queue active.
@@ -35,6 +39,17 @@ function runQueueWorkerOnce(): void
 {
     test()->artisan('queue:work', ['connection' => 'database', '--once' => true, '--sleep' => 0])
         ->assertSuccessful();
+}
+
+/**
+ * Make the console URL root match a production APP_URL, as SetRequestForConsole does for a real worker.
+ */
+function useWorkerAppUrl(string $appUrl): void
+{
+    config(['app.url' => $appUrl]);
+    $request = Request::create($appUrl);
+    app()->instance('request', $request);
+    URL::setRequest($request);
 }
 
 test('the resend mailer resolves to the native resend transport', function () {
@@ -94,4 +109,35 @@ test('the worker drops the job when the user was deleted before it ran', functio
     expect(Mail::mailer('array')->getSymfonyTransport()->messages())->toHaveCount(0);
     $this->assertDatabaseCount('jobs', 0);
     $this->assertDatabaseCount('failed_jobs', 0);
+});
+
+test('a worker delivers the verification email through resend with an https signed link', function () {
+    $resend = FakeResendTransporter::install();
+    $user = registerUserOnDatabaseQueue();
+    useWorkerAppUrl('https://manager.example.test');
+
+    runQueueWorkerOnce();
+
+    expect($resend->requestCount())->toBe(1)
+        ->and($resend->sentEmails())->toHaveCount(1);
+    $email = $resend->sentEmails()[0];
+    expect($email['to'])->toBe([$user->email])
+        ->and($email['from'])->toContain(config('mail.from.address'))
+        ->and($resend->sentVerificationUrl())->toStartWith("https://manager.example.test/email/verify/{$user->id}/".sha1($user->email).'?expires=')
+        ->and($resend->sentVerificationUrl())->toContain('&signature=');
+    $this->assertDatabaseCount('jobs', 0);
+});
+
+test('the link from the sent email verifies the intended account', function () {
+    $resend = FakeResendTransporter::install();
+    $user = registerUserOnDatabaseQueue();
+    useWorkerAppUrl('https://manager.example.test');
+    runQueueWorkerOnce();
+    Event::fake([Verified::class]);
+
+    $response = $this->actingAs($user)->get($resend->sentVerificationUrl());
+
+    $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+    Event::assertDispatched(Verified::class);
 });
