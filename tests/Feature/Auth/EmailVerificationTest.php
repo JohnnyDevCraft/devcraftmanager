@@ -12,6 +12,18 @@ beforeEach(function () {
     $this->skipUnlessFortifyHas(Features::emailVerification());
 });
 
+/**
+ * Build a standard verification link for the given user.
+ */
+function verificationUrlFor(User $user, int $minutes = 60): string
+{
+    return URL::temporarySignedRoute(
+        'verification.verify',
+        now()->addMinutes($minutes),
+        ['id' => $user->id, 'hash' => sha1($user->email)],
+    );
+}
+
 test('email verification screen can be rendered', function () {
     $user = User::factory()->unverified()->create();
 
@@ -138,4 +150,61 @@ test('the notice page says a requested verification email is on its way', functi
     $response->assertOk()
         ->assertSee('A new verification email is on its way. It can take a few minutes to arrive.')
         ->assertDontSee('has been sent');
+});
+
+test('an expired verification link is rejected', function () {
+    $user = User::factory()->unverified()->create();
+    $verificationUrl = verificationUrlFor($user);
+    $this->travel(61)->minutes();
+
+    $response = $this->actingAs($user)->get($verificationUrl);
+
+    $response->assertForbidden();
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+});
+
+test('a verification link with a tampered signature or expiry is rejected', function (string $parameter, string $value) {
+    $user = User::factory()->unverified()->create();
+    $tamperedUrl = preg_replace("/{$parameter}=[^&]+/", "{$parameter}={$value}", verificationUrlFor($user));
+
+    $response = $this->actingAs($user)->get($tamperedUrl);
+
+    $response->assertForbidden();
+    expect($user->fresh()->hasVerifiedEmail())->toBeFalse();
+})->with([
+    'signature' => ['signature', str_repeat('0', 64)],
+    'expires' => ['expires', '4102444800'],
+]);
+
+test('a user cannot verify with another user\'s link', function () {
+    $owner = User::factory()->unverified()->create();
+    $otherUser = User::factory()->unverified()->create();
+
+    $response = $this->actingAs($otherUser)->get(verificationUrlFor($owner));
+
+    $response->assertForbidden();
+    expect($owner->fresh()->hasVerifiedEmail())->toBeFalse()
+        ->and($otherUser->fresh()->hasVerifiedEmail())->toBeFalse();
+});
+
+test('a link opened while signed out verifies the user after they log in', function () {
+    $user = User::factory()->unverified()->create();
+    $verificationUrl = verificationUrlFor($user);
+
+    $this->get($verificationUrl)->assertRedirect(route('login'));
+    $this->post(route('login.store'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect($verificationUrl);
+    $response = $this->get($verificationUrl);
+
+    $response->assertRedirect(route('dashboard', absolute: false).'?verified=1');
+    expect($user->fresh()->hasVerifiedEmail())->toBeTrue();
+});
+
+test('unverified users are kept out of verified pages but can open their profile', function () {
+    $user = User::factory()->unverified()->create();
+    $this->actingAs($user);
+
+    $this->get(route('dashboard'))->assertRedirect(route('verification.notice'));
+    $this->get(route('security.edit'))->assertRedirect(route('verification.notice'));
+    $this->get(route('profile.edit'))->assertOk();
 });
