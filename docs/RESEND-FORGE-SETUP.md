@@ -171,6 +171,8 @@ Change or add only these lines. Leave every other line as it is (database, `APP_
 
 | Variable | Value | Why |
 | - | - | - |
+| `APP_ENV` | `production` | Production behavior; check it is already set |
+| `APP_DEBUG` | `false` | Never show stack traces or config to visitors; `.env.example` defaults to `true` for local use |
 | `APP_URL` | `https://<app-domain>` | The exact public origin: `https`, the final host after any redirect (with or without `www` exactly as users end up), no trailing slash or path. Verification links are built from it. |
 | `MAIL_MAILER` | `resend` | Laravel's built-in Resend transport |
 | `RESEND_API_KEY` | `<sending-key>` | The only key variable |
@@ -486,7 +488,8 @@ gets three fresh attempts and a fresh link.
 > **Logs can contain addresses.** The app's own entry has no address, link or key. Laravel's exception report (one
 > `ERROR` entry per failed attempt, three per email) and `failed_jobs.exception` store Resend's error message, which
 > can name the recipient address or the domain, for example "The <domain> domain is not verified". Treat
-> `storage/logs` and `failed_jobs` as personal data. Neither contains the API key or the signed link. Production PHP
+> `storage/logs` and `failed_jobs` as personal data, and do not paste `queue:failed` output or failed-job dumps into
+> public tickets or chats. Neither contains the API key or the signed link. Production PHP
 > should have `zend.exception_ignore_args=On` so stack traces carry no argument values; check with
 > `php8.4 -i | grep exception_ignore_args`.
 
@@ -507,7 +510,8 @@ gets three fresh attempts and a fresh link.
 | Link is `http://` or the wrong host | `APP_URL` wrong, or worker not restarted after changing it | Fix `APP_URL`, `config:cache`, `queue:restart`, resend |
 | Clicking a fresh link gives **403** | Host or scheme mismatch (link signed for one host, browser ends on another, for example `www`), or a proxy (below) | Make `APP_URL` the exact final origin; restart workers |
 | Clicking gives **403** after an hour | Link expired | Resend from the notice page |
-| Clicking gives **429 Too Many Requests** | Fortify uses one per-user limit (6 a minute) for both resend and link clicks; many quick resends can briefly block a click | Wait a minute and click again |
+| Clicking gives **429 Too Many Requests** | Fortify's route limit (6 a minute per user) covers both the notice-page resend and link clicks; many quick resends can briefly block a click | Wait a minute and click again |
+| **Resend verification email** gives **429**, or the profile page says "Too many requests" | The app allows each user 6 resends a minute and 20 a day, shared by the notice and profile pages | Wait; the daily allowance resets 24 hours after the first counted resend |
 | Jobs stay in `jobs` and nothing sends | Worker stopped, wrong connection or queue | Check the **Processes** tab; connection `database`, queue `default`; restart |
 | Jobs grow in `failed_jobs` | Provider error | Read `provider_status`; fix; `queue:retry all` |
 | A job seems stuck for about 90 s then retries | It timed out (30 s) and waited for `retry_after` | Expected; check network to Resend and `pcntl` |
@@ -535,8 +539,9 @@ worker dies or loses the response before marking the job done, the retry sends a
 both links work. If duplicates are ever seen in practice, the `resend/resend-laravel` package's transport can send an
 idempotency key; it needs care because a retry builds a new link and Resend rejects a reused key with a different body.
 
-**Resend volume.** Each user can request up to 6 emails a minute from the notice page and 6 a minute from the profile
-page, so up to 12 a minute in the worst case. Keep this in mind on the free plan's 100 a day.
+**Resend volume.** The notice page and the profile page share one allowance per user: 6 resends a minute and 20 a day,
+plus the email sent at registration. One user cannot send more than about 21 verification emails a day. Keep this in
+mind on the free plan's 100 a day.
 
 ---
 
@@ -559,7 +564,7 @@ No new Forge, Resend or environment setup is needed.
 
 - [ ] Resend domain `<sending-subdomain>` is `verified`; DMARC exists
 - [ ] Sending-access key restricted to that domain is stored only in Forge as `RESEND_API_KEY`
-- [ ] Forge environment: `APP_URL=https://<app-domain>`, `MAIL_MAILER=resend`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`,
+- [ ] Forge environment: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://<app-domain>`, `MAIL_MAILER=resend`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`,
       `QUEUE_CONNECTION=database`, `DB_QUEUE_RETRY_AFTER=90`
 - [ ] `config:cache` and `queue:restart` run after the change; `config:show` checks pass; key reported as set
 - [ ] `jobs` and `failed_jobs` tables exist
