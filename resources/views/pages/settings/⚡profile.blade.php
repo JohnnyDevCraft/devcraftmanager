@@ -1,6 +1,7 @@
 <?php
 
 use App\Concerns\ProfileValidationRules;
+use App\Support\VerificationResendThrottle;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
@@ -50,9 +51,9 @@ new #[Title('Profile settings')] class extends Component {
     }
 
     /**
-     * Send an email verification notification to the current user.
+     * Queue a new verification email for the current user, at most six per minute.
      */
-    public function resendVerificationNotification(): void
+    public function resendVerificationNotification(VerificationResendThrottle $throttle): void
     {
         $user = Auth::user();
 
@@ -61,6 +62,16 @@ new #[Title('Profile settings')] class extends Component {
 
             return;
         }
+
+        if ($throttle->tooManyAttempts($user)) {
+            $this->addError('verification', __('Too many requests. Please wait :seconds seconds before requesting another email.', [
+                'seconds' => $throttle->availableIn($user),
+            ]));
+
+            return;
+        }
+
+        $throttle->hit($user);
 
         $user->sendEmailVerificationNotification();
 
@@ -105,9 +116,11 @@ new #[Title('Profile settings')] class extends Component {
 
                         @if (session('status') === 'verification-link-sent')
                             <flux:text class="mt-2 font-medium dc-success-text">
-                                {{ __('A new verification link has been sent to your email address.') }}
+                                {{ __('A new verification email is on its way to your email address.') }}
                             </flux:text>
                         @endif
+
+                        <flux:error name="verification" class="mt-2" />
                     </div>
                 @endif
             </div>

@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use App\Notifications\QueuedVerifyEmail;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
 test('profile page is displayed', function () {
@@ -107,4 +109,68 @@ test('correct password must be provided to delete account', function () {
     $response->assertHasErrors(['password']);
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('an unverified user can request a new verification email from the profile page', function () {
+    $user = User::factory()->unverified()->create();
+    Notification::fake();
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.profile')
+        ->call('resendVerificationNotification')
+        ->assertHasNoErrors();
+
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 1);
+});
+
+test('a verified user resending from the profile page is sent nothing', function () {
+    $user = User::factory()->create();
+    Notification::fake();
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.profile')
+        ->call('resendVerificationNotification')
+        ->assertRedirect(route('dashboard', absolute: false));
+
+    Notification::assertNothingSent();
+});
+
+test('profile resends are limited to six per minute for each user', function () {
+    $user = User::factory()->unverified()->create();
+    $otherUser = User::factory()->unverified()->create();
+    Notification::fake();
+    $this->actingAs($user);
+    $profile = Livewire::test('pages::settings.profile');
+    foreach (range(1, 6) as $attempt) {
+        $profile->call('resendVerificationNotification')->assertHasNoErrors();
+    }
+
+    $profile->call('resendVerificationNotification');
+
+    $profile->assertHasErrors('verification');
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 6);
+
+    $this->actingAs($otherUser);
+    Livewire::test('pages::settings.profile')
+        ->call('resendVerificationNotification')
+        ->assertHasNoErrors();
+    Notification::assertSentToTimes($otherUser, QueuedVerifyEmail::class, 1);
+
+    $this->travel(61)->seconds();
+    $this->actingAs($user);
+    Livewire::test('pages::settings.profile')
+        ->call('resendVerificationNotification')
+        ->assertHasNoErrors();
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 7);
+});
+
+test('the profile page says a requested verification email is on its way', function () {
+    $user = User::factory()->unverified()->create();
+    Notification::fake();
+    $this->actingAs($user);
+
+    Livewire::test('pages::settings.profile')
+        ->call('resendVerificationNotification')
+        ->assertSee('A new verification email is on its way to your email address.')
+        ->assertDontSee('has been sent');
 });

@@ -21,6 +21,13 @@
 6. `php artisan config:cache && php artisan route:cache && php artisan view:cache`
 7. Run a queue worker (`php artisan queue:work`) and the scheduler (`php artisan schedule:run` via cron) — schedule `passport:purge` to clean expired/revoked tokens.
 
+## Email and queue worker
+
+Verification email is sent through Resend by the queue worker. Before the first production deploy, follow
+[RESEND-FORGE-SETUP.md](RESEND-FORGE-SETUP.md): it covers the Resend domain and API key, the Forge environment
+(`MAIL_MAILER=resend`, `RESEND_API_KEY`, HTTPS `APP_URL`, `QUEUE_CONNECTION=database`), the queue worker values,
+restarting workers on deploy, and an end-to-end smoke test.
+
 ## Operational notes
 
 - Synchronization load is one heartbeat + one poll per installation per minute, plus incremental batches; size limits keep individual requests bounded.

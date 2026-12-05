@@ -1,12 +1,12 @@
 <x-layouts::auth :title="__('Email verification')">
     <div class="mt-4 flex flex-col gap-6">
         <flux:text class="text-center">
-            {{ __('Please verify your email address by clicking on the link we just emailed to you.') }}
+            {{ __('Please verify your email address by clicking the link in the verification email. If it has not arrived, you can request a new one below.') }}
         </flux:text>
 
         @if (session('status') == 'verification-link-sent')
             <flux:text class="text-center font-medium dc-success-text">
-                {{ __('A new verification link has been sent to the email address you provided during registration.') }}
+                {{ __('A new verification email is on its way. It can take a few minutes to arrive.') }}
             </flux:text>
         @endif
 
