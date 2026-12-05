@@ -4,6 +4,7 @@ use App\Concerns\ProfileValidationRules;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
@@ -50,7 +51,7 @@ new #[Title('Profile settings')] class extends Component {
     }
 
     /**
-     * Send an email verification notification to the current user.
+     * Queue a new verification email for the current user, at most six per minute.
      */
     public function resendVerificationNotification(): void
     {
@@ -61,6 +62,18 @@ new #[Title('Profile settings')] class extends Component {
 
             return;
         }
+
+        $rateLimitKey = 'verification-resend:'.$user->getKey();
+
+        if (RateLimiter::tooManyAttempts($rateLimitKey, 6)) {
+            $this->addError('verification', __('Too many requests. Please wait :seconds seconds before requesting another email.', [
+                'seconds' => RateLimiter::availableIn($rateLimitKey),
+            ]));
+
+            return;
+        }
+
+        RateLimiter::hit($rateLimitKey, 60);
 
         $user->sendEmailVerificationNotification();
 
@@ -105,9 +118,11 @@ new #[Title('Profile settings')] class extends Component {
 
                         @if (session('status') === 'verification-link-sent')
                             <flux:text class="mt-2 font-medium dc-success-text">
-                                {{ __('A new verification link has been sent to your email address.') }}
+                                {{ __('A new verification email is on its way to your email address.') }}
                             </flux:text>
                         @endif
+
+                        <flux:error name="verification" class="mt-2" />
                     </div>
                 @endif
             </div>

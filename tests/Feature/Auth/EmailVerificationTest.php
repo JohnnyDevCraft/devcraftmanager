@@ -103,3 +103,39 @@ test('a verified user requesting a new verification email is redirected and sent
     $response->assertRedirect(route('dashboard', absolute: false));
     Notification::assertNothingSent();
 });
+
+test('the notice page resend stays limited to six per minute', function () {
+    $user = User::factory()->unverified()->create();
+    Notification::fake();
+    $this->actingAs($user);
+    foreach (range(1, 6) as $attempt) {
+        $this->post(route('verification.send'))->assertRedirect();
+    }
+
+    $response = $this->post(route('verification.send'));
+
+    $response->assertTooManyRequests();
+    Notification::assertSentToTimes($user, QueuedVerifyEmail::class, 6);
+});
+
+test('the notice page does not claim an email was just sent', function () {
+    $user = User::factory()->unverified()->create();
+
+    $response = $this->actingAs($user)->get(route('verification.notice'));
+
+    $response->assertOk()
+        ->assertSee('Please verify your email address by clicking the link in the verification email. If it has not arrived, you can request a new one below.')
+        ->assertDontSee('just emailed');
+});
+
+test('the notice page says a requested verification email is on its way', function () {
+    $user = User::factory()->unverified()->create();
+
+    $response = $this->actingAs($user)
+        ->withSession(['status' => 'verification-link-sent'])
+        ->get(route('verification.notice'));
+
+    $response->assertOk()
+        ->assertSee('A new verification email is on its way. It can take a few minutes to arrive.')
+        ->assertDontSee('has been sent');
+});
