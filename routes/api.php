@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\DesktopClientController;
 use App\Http\Controllers\Api\V1\DirectiveController;
 use App\Http\Controllers\Api\V1\InstallationController;
 use App\Http\Controllers\Api\V1\SyncController;
@@ -10,6 +11,11 @@ use Laravel\Passport\Http\Middleware\CheckToken;
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:api');
+
+// Unauthenticated: a desktop installation reads this before it has a token.
+Route::get('v1/oauth/desktop-client', [DesktopClientController::class, 'show'])
+    ->middleware('throttle:desktop-client')
+    ->name('api.v1.oauth.desktop-client');
 
 Route::prefix('v1')->name('api.v1.')->middleware(['auth:api', CheckToken::using('sync')])->group(function (): void {
     Route::post('installations/register', [InstallationController::class, 'register'])->name('installations.register');
