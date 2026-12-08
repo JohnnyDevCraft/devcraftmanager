@@ -18,7 +18,7 @@
    - `DEVCRAFT_DESKTOP_CLIENT_ID` — the public desktop client id from step 5, published by `GET /api/v1/oauth/desktop-client` (unset: the endpoint answers 404)
    - `DEVCRAFT_DESKTOP_CLIENT_REQUESTS_PER_MINUTE` (default 30) — per-IP limit for the discovery endpoint
    - `DEVCRAFT_SYNC_CAPABILITIES` (default empty) — comma-separated capabilities published to desktop installations. Set `safe-full-sync` only once WI-129 problem 1 (safe Full and Reconciliation sessions) has shipped
-3. `php artisan migrate --force`
+3. `php artisan migrate --force` — **back up the database first.** Some migrations change existing tables and MySQL cannot roll back DDL; `migrate:rollback` is blocked in production, so a restore is the recovery path. The OAuth UUID user id migration has its own checks and runbook: [oauth-uuid-user-id-migration.md](oauth-uuid-user-id-migration.md). If Forge **Push to deploy** is on, merging to `main` runs this step.
 4. `php artisan passport:keys` — generate the OAuth signing keys (keep `storage/oauth-private.key` out of version control; it is gitignored).
 5. Create the desktop OAuth client: `php artisan passport:client --public --name="DevCraft Desktop" --redirect_uri="http://127.0.0.1:53682/callback"` then set `DEVCRAFT_DESKTOP_CLIENT_ID` to the printed client id so desktop installations discover it (see [oauth.md](oauth.md#desktop-client-discovery)); re-run `php artisan config:cache` after changing it. Never embed confidential client secrets in distributed desktop applications.
 6. `php artisan config:cache && php artisan route:cache && php artisan view:cache`
@@ -36,4 +36,5 @@ restarting workers on deploy, and an end-to-end smoke test.
 - Synchronization load is one heartbeat + one poll per installation per minute, plus incremental batches; size limits keep individual requests bounded.
 - All directive state is persisted, so Manager restarts and installation outages do not lose queued directives.
 - Monitor `sync_sessions` with status `Failed` and installations whose computed status is `Stale`/`Offline` — both surface on the dashboard.
+- The test suite runs on in-memory SQLite by default and, in CI, again on MySQL 8.4 against `devcraftmanager_test`. Schema defects that only MySQL enforces (such as integer columns receiving UUIDs) need the MySQL run; see [oauth-uuid-user-id-migration.md](oauth-uuid-user-id-migration.md#running-the-mysql-tests-locally).
 - Laravel Cloud is a convenient target (`cloud` CLI); any standard Laravel hosting works.

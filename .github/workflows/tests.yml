@@ -15,7 +15,10 @@ jobs:
 
     # `composer setup` copies .env.example (MySQL on 127.0.0.1:3306, database
     # devcraftmanager, user root, empty password) and runs the migrations, so CI
-    # needs a matching MySQL server. The tests themselves use in-memory SQLite.
+    # needs a matching MySQL server. `composer ci:check` runs the tests on
+    # in-memory SQLite; a second step runs them again on this MySQL server
+    # against the dedicated devcraftmanager_test database. The devcraftmanager
+    # database is only for `composer setup`.
     services:
       mysql:
         image: mysql:8.4
@@ -58,3 +61,21 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+
+      # SQLite accepts a UUID in an integer column, so schema defects such as
+      # the Passport user id columns (WI-137) only show on MySQL. Run the whole
+      # suite on MySQL against its own database. DB_EXPECT_DRIVER makes a
+      # silent fallback to SQLite fail, and an unreachable server fails every
+      # database test rather than skipping it.
+      - name: Run Tests on MySQL
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_DATABASE: devcraftmanager_test
+          DB_USERNAME: root
+          DB_PASSWORD: ''
+          DB_EXPECT_DRIVER: mysql
+        run: |
+          mysql -h 127.0.0.1 -uroot -e 'CREATE DATABASE IF NOT EXISTS devcraftmanager_test'
+          php artisan test
