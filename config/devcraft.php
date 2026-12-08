@@ -33,6 +33,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Desktop client discovery
+    |--------------------------------------------------------------------------
+    |
+    | The public (PKCE, no secret) OAuth client that DevCraft desktop
+    | installations use, published unauthenticated at
+    | GET /api/v1/oauth/desktop-client. The client must exist, be public,
+    | not revoked and have exactly the redirect below, or the endpoint
+    | answers 404. Capabilities are a comma-separated list; set
+    | "safe-full-sync" only once Full and Reconciliation sessions are safe.
+    |
+    */
+
+    'desktop_client' => [
+        'client_id' => env('DEVCRAFT_DESKTOP_CLIENT_ID'),
+        'redirect_uri' => 'http://127.0.0.1:53682/callback',
+        'scopes' => ['sync'],
+        'protocol_version' => '1',
+        'capabilities' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('DEVCRAFT_SYNC_CAPABILITIES', '')),
+        ))),
+        'requests_per_minute' => env('DEVCRAFT_DESKTOP_CLIENT_REQUESTS_PER_MINUTE', 30),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Directives
     |--------------------------------------------------------------------------
     */
