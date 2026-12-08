@@ -5,6 +5,7 @@ DevCraft Manager implements OAuth 2.0 with Laravel Passport.
 ## Identifier types
 
 - `oauth_clients.id` is a **UUID (CHAR(36))** — Passport 13's default. Consequently `installation_oauth_grants.oauth_client_id` is a CHAR(36) UUID foreign key to `oauth_clients.id`.
+- User and owner ids are **UUIDs (CHAR(36))** matching `users.id` (same character set and collation): `oauth_auth_codes.user_id`, `oauth_access_tokens.user_id`, `oauth_device_codes.user_id` and the polymorphic `oauth_clients.owner_id`. The published Passport migrations create these as integers; `2026_12_08_221217_convert_oauth_user_ids_to_uuid` converts them on existing and fresh installs. See [oauth-uuid-user-id-migration.md](oauth-uuid-user-id-migration.md) before deploying it.
 - Access and refresh tokens are JWTs signed with the keys in `storage/oauth-*.key` (generate with `php artisan passport:keys`).
 
 ## Scopes
