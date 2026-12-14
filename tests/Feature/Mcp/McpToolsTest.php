@@ -7,6 +7,7 @@ use App\Mcp\Tools\AdvanceFeatureTool;
 use App\Mcp\Tools\GetFeatureDocumentTool;
 use App\Mcp\Tools\GetProjectDocumentationTool;
 use App\Mcp\Tools\GetProjectTool;
+use App\Mcp\Tools\GetSystemStatusTool;
 use App\Mcp\Tools\ListBlockersTool;
 use App\Mcp\Tools\ListFeatureDocumentsTool;
 use App\Mcp\Tools\ListProjectsTool;
@@ -17,6 +18,7 @@ use App\Models\Feature;
 use App\Models\FeatureDoc;
 use App\Models\Installation;
 use App\Models\Project;
+use App\Models\SyncRejection;
 use App\Models\User;
 use App\Models\WorkItem;
 use Laravel\Passport\Passport;
@@ -253,4 +255,21 @@ test('project tools report a remote project as not local-only', function () {
     DevCraftManagerServer::tool(GetProjectTool::class, ['project_id' => $project->id])
         ->assertOk()
         ->assertSee('"local_only":false');
+});
+
+test('system status reports a partial sync and the open rejection count', function () {
+    [$user, $installation] = mcpContext([
+        'last_successful_sync_at' => now()->subHour(),
+        'last_partial_sync_at' => now()->subMinute(),
+        'last_partial_sync_message' => '1 record held',
+    ]);
+    SyncRejection::factory()->create(['installation_id' => $installation->id]);
+
+    Passport::actingAs($user, ['mcp:read']);
+
+    DevCraftManagerServer::tool(GetSystemStatusTool::class, ['system_id' => $installation->id])
+        ->assertOk()
+        ->assertSee('"last_sync_partial":true')
+        ->assertSee('"open_rejection_count":1')
+        ->assertSee('"last_partial_sync_message":"1 record held"');
 });

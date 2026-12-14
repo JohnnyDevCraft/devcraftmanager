@@ -2,8 +2,10 @@
 
 namespace App\Services\Sync\Appliers;
 
+use App\Exceptions\SyncRecordRejectedException;
 use App\Models\Contracts\SynchronizedModel;
 use App\Models\Installation;
+use App\Services\Sync\SyncService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -90,12 +92,27 @@ abstract class EntityApplier
             ->first();
 
         if ($parent === null) {
-            throw ValidationException::withMessages([
-                $field => "Referenced {$class} with source id {$sourceId} has not been synchronized.",
-            ]);
+            throw SyncRecordRejectedException::missingParent($field, $this->entityTypeOf($class), $sourceId);
         }
 
         return $parent;
+    }
+
+    /**
+     * The wire entity type of a synchronized model class, so messages never
+     * expose PHP class names.
+     *
+     * @param  class-string<Model>  $class
+     */
+    protected function entityTypeOf(string $class): string
+    {
+        foreach (SyncService::ENTITY_APPLIERS as $entityType => $applierClass) {
+            if (app($applierClass)->modelClass() === $class) {
+                return $entityType;
+            }
+        }
+
+        return 'parent';
     }
 
     /**

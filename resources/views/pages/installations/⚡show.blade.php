@@ -89,9 +89,25 @@ new #[Title('Installation')] class extends Component {
                 <dd>{{ $installation->registered_at?->toDayDateTimeString() }}</dd>
                 <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Last heartbeat') }}</dt>
                 <dd>{{ $installation->last_heartbeat_at?->diffForHumans() ?? __('Never') }}</dd>
+                <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Last successful sync') }}</dt>
+                <dd>{{ $installation->last_successful_sync_at?->diffForHumans() ?? '—' }}</dd>
+                <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Last partial sync') }}</dt>
+                <dd>{{ $installation->last_partial_sync_at?->diffForHumans() ?? '—' }}</dd>
                 <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Last failed sync') }}</dt>
                 <dd>{{ $installation->last_failed_sync_at?->diffForHumans() ?? '—' }}</dd>
+                <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Open rejections') }}</dt>
+                <dd>{{ $installation->openRejectionCount() }}</dd>
             </dl>
+
+            @if ($installation->lastSyncWasPartial())
+                <flux:callout icon="exclamation-triangle" color="amber" class="mt-4">
+                    <flux:callout.heading>{{ __('Partial sync') }}</flux:callout.heading>
+                    <flux:callout.text class="break-words">
+                        {{ Str::limit($installation->last_partial_sync_message ?? '', 500) }}
+                        {{ trans_choice('{0} No records are waiting for a fix.|{1} :count open rejection is waiting for a fix.|[2,*] :count open rejections are waiting for a fix.', $installation->openRejectionCount(), ['count' => $installation->openRejectionCount()]) }}
+                    </flux:callout.text>
+                </flux:callout>
+            @endif
 
             @if ($installation->last_sync_error)
                 <flux:callout icon="exclamation-triangle" color="red" class="mt-4">

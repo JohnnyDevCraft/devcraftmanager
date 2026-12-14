@@ -103,6 +103,9 @@ abstract class BaseTool extends Tool
             'active_work_count' => $installation->active_work_count,
             'last_heartbeat_at' => $installation->last_heartbeat_at?->toIso8601String(),
             'last_successful_sync_at' => $installation->last_successful_sync_at?->toIso8601String(),
+            'last_partial_sync_at' => $installation->last_partial_sync_at?->toIso8601String(),
+            'last_sync_partial' => $installation->lastSyncWasPartial(),
+            'open_rejection_count' => $installation->openRejectionCount(),
         ];
     }
 

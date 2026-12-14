@@ -1,5 +1,6 @@
 @php
     $installationStatus = $installation->status();
+    $lastSyncAt = $installation->lastSyncAt();
 @endphp
 
 <div class="mb-6 flex flex-col gap-4">
@@ -8,13 +9,18 @@
         <flux:badge size="sm" :color="\App\Support\StatusColor::installation($installationStatus)">
             {{ $installationStatus->value }}
         </flux:badge>
-        @if ($installation->last_successful_sync_at)
+        @if ($lastSyncAt)
             <flux:text class="text-xs">
-                {{ __('Last sync :time', ['time' => $installation->last_successful_sync_at->diffForHumans()]) }}
-                @if ($installation->last_successful_sync_at->lt(now()->subMinutes((int) config('devcraft.stale_after_minutes'))))
+                {{ __('Last sync :time', ['time' => $lastSyncAt->diffForHumans()]) }}
+                @if ($lastSyncAt->lt(now()->subMinutes((int) config('devcraft.stale_after_minutes'))))
                     <flux:badge size="sm" color="amber" inset="top bottom">{{ __('Stale data') }}</flux:badge>
                 @endif
             </flux:text>
+            @if ($installation->lastSyncWasPartial())
+                <flux:badge size="sm" color="amber">
+                    {{ __('Partial sync') }} &middot; {{ trans_choice('{0} no open rejections|{1} :count open rejection|[2,*] :count open rejections', $installation->openRejectionCount(), ['count' => $installation->openRejectionCount()]) }}
+                </flux:badge>
+            @endif
         @else
             <flux:text class="text-xs">{{ __('Never synchronized') }}</flux:text>
         @endif

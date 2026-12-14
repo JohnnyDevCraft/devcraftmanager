@@ -8,6 +8,7 @@ use App\Enums\SyncType;
 use App\Enums\TombstoneOrigin;
 use App\Exceptions\SyncConflictException;
 use App\Exceptions\SyncEpochSupersededException;
+use App\Exceptions\SyncRecordRejectedException;
 use App\Models\Installation;
 use App\Models\SyncBatch;
 use App\Models\SyncCursor;
@@ -50,6 +51,7 @@ class SyncService
     public function __construct(
         protected SyncEpochLedger $epochs,
         protected SessionReconciler $reconciler,
+        protected SyncRejections $rejections,
     ) {}
 
     /**
@@ -138,7 +140,11 @@ class SyncService
                 );
             }
 
-            return $existing;
+            // A batch a server error left in Received is processed now;
+            // Processed and Failed batches are acknowledged as they are.
+            if ($existing->status !== SyncBatchStatus::Received) {
+                return $existing;
+            }
         }
 
         $installation = $session->installation;
@@ -149,7 +155,7 @@ class SyncService
 
         $this->ensureCursorEpoch($installation, $entityType, $session);
 
-        $batch = SyncBatch::create([
+        $batch = $existing ?? SyncBatch::create([
             'sync_session_id' => $session->id,
             'batch_number' => $batchNumber,
             'entity_type' => $entityType,
@@ -161,11 +167,44 @@ class SyncService
             'received_at' => now(),
         ]);
 
+        return $this->processBatch($session, $installation, $batch, $records);
+    }
+
+    /**
+     * Apply a received batch in one transaction, holding a lock on the batch
+     * row so an identical concurrent request waits and then sees it
+     * Processed. A rejected record rolls the batch back; the rejection is
+     * remembered afterwards so it survives the rollback.
+     *
+     * @param  array<int, array<string, mixed>>  $records
+     *
+     * @throws ValidationException
+     */
+    protected function processBatch(SyncSession $session, Installation $installation, SyncBatch $batch, array $records): SyncBatch
+    {
         /** @var EntityApplier $applier */
-        $applier = app(self::ENTITY_APPLIERS[$entityType]);
+        $applier = app(self::ENTITY_APPLIERS[$batch->entity_type]);
 
         try {
-            $counts = DB::transaction(fn (): array => $this->applyRecords($session, $installation, $entityType, $applier, $records));
+            DB::transaction(function () use ($session, $installation, $batch, $applier, $records): void {
+                $locked = SyncBatch::query()->whereKey($batch->id)->lockForUpdate()->firstOrFail();
+
+                if ($locked->status !== SyncBatchStatus::Received) {
+                    return;
+                }
+
+                $counts = $this->applyRecords($session, $installation, $batch->entity_type, $applier, $records);
+
+                $locked->forceFill(['status' => SyncBatchStatus::Processed, 'processed_at' => now()])->save();
+
+                $session->forceFill([
+                    'status' => SyncSessionStatus::Processing,
+                    'records_received' => $session->records_received + count($records),
+                    'records_created' => $session->records_created + $counts['created'],
+                    'records_updated' => $session->records_updated + $counts['updated'],
+                    'records_deleted' => $session->records_deleted + $counts['deleted'],
+                ])->save();
+            });
         } catch (ValidationException $exception) {
             $batch->forceFill([
                 'status' => SyncBatchStatus::Failed,
@@ -173,20 +212,14 @@ class SyncService
                 'error_message' => collect($exception->errors())->flatten()->implode(' '),
             ])->save();
 
+            if ($exception instanceof SyncRecordRejectedException) {
+                $this->rejections->record($installation, $exception);
+            }
+
             throw $exception;
         }
 
-        $batch->forceFill(['status' => SyncBatchStatus::Processed, 'processed_at' => now()])->save();
-
-        $session->forceFill([
-            'status' => SyncSessionStatus::Processing,
-            'records_received' => $session->records_received + count($records),
-            'records_created' => $session->records_created + $counts['created'],
-            'records_updated' => $session->records_updated + $counts['updated'],
-            'records_deleted' => $session->records_deleted + $counts['deleted'],
-        ])->save();
-
-        return $batch;
+        return $batch->refresh();
     }
 
     /**
@@ -200,7 +233,7 @@ class SyncService
             return $session;
         }
 
-        $status = $reported ?? SyncSessionStatus::Completed;
+        $status = $this->effectiveStatus($session, $reported ?? SyncSessionStatus::Completed);
         $installation = $session->installation;
         $session->forceFill(['coverage_complete' => $coverageComplete])->save();
 
@@ -226,14 +259,41 @@ class SyncService
 
             $this->reconciler->forget($session);
 
-            if ($status === SyncSessionStatus::Completed || $status === SyncSessionStatus::Partial) {
-                $installation->forceFill(['last_successful_sync_at' => now(), 'last_sync_error' => null])->save();
-            } else {
-                $installation->forceFill(['last_failed_sync_at' => now(), 'last_sync_error' => $session->error_message])->save();
-            }
+            $installation->forceFill(match ($status) {
+                SyncSessionStatus::Completed => ['last_successful_sync_at' => now(), 'last_sync_error' => null],
+                SyncSessionStatus::Partial => ['last_partial_sync_at' => now(), 'last_partial_sync_message' => $this->partialMessage($session)],
+                default => ['last_failed_sync_at' => now(), 'last_sync_error' => $session->error_message],
+            })->save();
         });
 
         return $session->refresh();
+    }
+
+    /**
+     * A session reported Completed with a batch that was not processed is
+     * Partial: some records did not arrive.
+     */
+    protected function effectiveStatus(SyncSession $session, SyncSessionStatus $reported): SyncSessionStatus
+    {
+        if ($reported === SyncSessionStatus::Completed
+            && $session->batches()->where('status', '!=', SyncBatchStatus::Processed)->exists()) {
+            return SyncSessionStatus::Partial;
+        }
+
+        return $reported;
+    }
+
+    protected function partialMessage(SyncSession $session): string
+    {
+        if (filled($session->error_message)) {
+            return $session->error_message;
+        }
+
+        $unprocessed = $session->batches()->where('status', '!=', SyncBatchStatus::Processed)->count();
+
+        return $unprocessed > 0
+            ? trans_choice('{1} :count batch was not applied.|[2,*] :count batches were not applied.', $unprocessed, ['count' => $unprocessed])
+            : 'The installation reported a partial synchronization.';
     }
 
     public function failSession(SyncSession $session, string $message): SyncSession
@@ -271,6 +331,7 @@ class SyncService
         $modelClass = $applier->modelClass();
         $maxRevision = 0;
         $received = [];
+        $accepted = [];
 
         foreach ($records as $index => $record) {
             $sourceId = $record['source_id'] ?? null;
@@ -287,87 +348,29 @@ class SyncService
 
             if (($record['deleted'] ?? false) === true) {
                 $counts['deleted'] += $this->applyDeletion($session, $installation, $entityType, $modelClass, $sourceId, $revision, $record);
+                $accepted[] = $sourceId;
 
                 continue;
             }
 
             $received[] = ['sync_session_id' => $session->id, 'entity_type' => $entityType, 'source_id' => $sourceId];
 
-            // Stale requests must not recreate deleted records. A source
-            // tombstone wins at the same or a later revision; an inferred one
-            // only at a later revision, so a resend repairs a false deletion.
-            $tombstone = SyncTombstone::query()
-                ->where('installation_id', $installation->id)
-                ->where('entity_type', $entityType)
-                ->where('source_id', $sourceId)
-                ->where('source_epoch', $session->source_epoch)
-                ->first();
-
-            if ($tombstone !== null && $this->tombstoneBlocks($tombstone, $revision)) {
-                continue;
+            try {
+                $outcome = $this->applyLiveRecord($session, $installation, $entityType, $applier, $sourceId, $revision, $record);
+            } catch (ValidationException $exception) {
+                throw SyncRecordRejectedException::forRecord($exception, $entityType, $sourceId);
             }
 
-            $existing = $modelClass::query()
-                ->withoutGlobalScopes()
-                ->where('installation_id', $installation->id)
-                ->where('source_id', $sourceId)
-                ->first();
-
-            if ($existing !== null && ! $existing->trashed() && $this->holdsRevision($existing, $session, $revision)) {
-                // Unchanged or out-of-order record of the same epoch: nothing to do.
-                continue;
+            if ($outcome !== 'blocked') {
+                $accepted[] = $sourceId;
             }
 
-            $data = $applier->validate($record['data'] ?? []);
-            $attributes = [
-                ...$applier->attributes($data, $installation),
-                'source_revision' => $revision,
-                'source_epoch' => $session->source_epoch,
-                'synced_at' => now(),
-            ];
-
-            if ($existing === null) {
-                $reusable = $applier->findReusableRow($attributes, $installation);
-
-                if ($reusable !== null && $this->holdsRevision($reusable, $session, $revision)) {
-                    // A stale copy must not take the row back.
-                    continue;
-                }
-
-                if ($reusable !== null) {
-                    $existing = $reusable;
-                    $attributes['source_id'] = $sourceId;
-                }
-            } else {
-                $applier->guardUpdate($existing, $attributes);
+            if ($outcome === 'created' || $outcome === 'updated') {
+                $counts[$outcome]++;
             }
-
-            if ($existing === null) {
-                $model = $modelClass::create([
-                    ...$attributes,
-                    'installation_id' => $installation->id,
-                    'source_id' => $sourceId,
-                ]);
-
-                $counts['created']++;
-                $applier->applied($model, true, null);
-                $this->clearInferredTombstone($tombstone);
-
-                continue;
-            }
-
-            $previousStatus = $existing->getAttribute('status');
-            $previousStatus = $previousStatus instanceof \BackedEnum ? $previousStatus->value : $previousStatus;
-
-            if ($existing->trashed()) {
-                $existing->restore();
-            }
-
-            $existing->forceFill($attributes)->save();
-            $counts['updated']++;
-            $applier->applied($existing, false, is_string($previousStatus) ? $previousStatus : null);
-            $this->clearInferredTombstone($tombstone);
         }
+
+        $this->rejections->resolve($installation, $entityType, $accepted);
 
         foreach (array_chunk($received, 500) as $chunk) {
             SyncSessionRecord::query()->insertOrIgnore($chunk);
@@ -376,6 +379,101 @@ class SyncService
         $this->advanceCursor($installation, $entityType, $session->source_epoch, $maxRevision);
 
         return $counts;
+    }
+
+    /**
+     * Apply one live record.
+     *
+     * @param  array<string, mixed>  $record
+     * @return 'created'|'updated'|'unchanged'|'blocked' unchanged means Manager
+     *                                                   already holds that or a newer revision
+     *
+     * @throws ValidationException
+     */
+    protected function applyLiveRecord(
+        SyncSession $session,
+        Installation $installation,
+        string $entityType,
+        EntityApplier $applier,
+        string $sourceId,
+        int $revision,
+        array $record,
+    ): string {
+        $modelClass = $applier->modelClass();
+
+        // Stale requests must not recreate deleted records. A source
+        // tombstone wins at the same or a later revision; an inferred one
+        // only at a later revision, so a resend repairs a false deletion.
+        $tombstone = SyncTombstone::query()
+            ->where('installation_id', $installation->id)
+            ->where('entity_type', $entityType)
+            ->where('source_id', $sourceId)
+            ->where('source_epoch', $session->source_epoch)
+            ->first();
+
+        if ($tombstone !== null && $this->tombstoneBlocks($tombstone, $revision)) {
+            return 'blocked';
+        }
+
+        $existing = $modelClass::query()
+            ->withoutGlobalScopes()
+            ->where('installation_id', $installation->id)
+            ->where('source_id', $sourceId)
+            ->first();
+
+        if ($existing !== null && ! $existing->trashed() && $this->holdsRevision($existing, $session, $revision)) {
+            return 'unchanged';
+        }
+
+        $data = $applier->validate($record['data'] ?? []);
+        $attributes = [
+            ...$applier->attributes($data, $installation),
+            'source_revision' => $revision,
+            'source_epoch' => $session->source_epoch,
+            'synced_at' => now(),
+        ];
+
+        if ($existing === null) {
+            $reusable = $applier->findReusableRow($attributes, $installation);
+
+            if ($reusable !== null && $this->holdsRevision($reusable, $session, $revision)) {
+                // A stale copy must not take the row back.
+                return 'unchanged';
+            }
+
+            if ($reusable !== null) {
+                $existing = $reusable;
+                $attributes['source_id'] = $sourceId;
+            }
+        } else {
+            $applier->guardUpdate($existing, $attributes);
+        }
+
+        if ($existing === null) {
+            $model = $modelClass::create([
+                ...$attributes,
+                'installation_id' => $installation->id,
+                'source_id' => $sourceId,
+            ]);
+
+            $applier->applied($model, true, null);
+            $this->clearInferredTombstone($tombstone);
+
+            return 'created';
+        }
+
+        $previousStatus = $existing->getAttribute('status');
+        $previousStatus = $previousStatus instanceof \BackedEnum ? $previousStatus->value : $previousStatus;
+
+        if ($existing->trashed()) {
+            $existing->restore();
+        }
+
+        $existing->forceFill($attributes)->save();
+        $applier->applied($existing, false, is_string($previousStatus) ? $previousStatus : null);
+        $this->clearInferredTombstone($tombstone);
+
+        return 'updated';
     }
 
     protected function tombstoneBlocks(SyncTombstone $tombstone, int $revision): bool

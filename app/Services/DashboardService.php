@@ -26,6 +26,7 @@ class DashboardService
     {
         return Installation::query()
             ->whereIn('id', $this->blockers->visibleInstallationIds($user))
+            ->withCount(['syncRejections as open_rejections_count' => fn ($query) => $query->open()])
             ->orderBy('name')
             ->get();
     }

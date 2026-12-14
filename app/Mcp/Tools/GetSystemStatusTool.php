@@ -38,6 +38,7 @@ class GetSystemStatusTool extends BaseTool
             'registered_at' => $installation->registered_at?->toIso8601String(),
             'last_failed_sync_at' => $installation->last_failed_sync_at?->toIso8601String(),
             'last_sync_error' => $installation->last_sync_error,
+            'last_partial_sync_message' => $installation->last_partial_sync_message,
             'disconnected_at' => $installation->disconnected_at?->toIso8601String(),
         ]);
     }
