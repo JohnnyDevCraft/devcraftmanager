@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\SyncType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\CompleteSyncSessionRequest;
+use App\Http\Requests\Api\V1\SyncInventoryRequest;
 use App\Http\Resources\SyncCursorResource;
+use App\Http\Resources\SyncInventoryRecordResource;
 use App\Http\Resources\SyncSessionResource;
 use App\Models\Installation;
 use App\Models\SyncSession;
+use App\Services\Sync\SyncInventory;
 use App\Services\Sync\SyncService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +30,21 @@ class SyncController extends Controller
         return SyncCursorResource::collection(
             $installation->syncCursors()->orderBy('entity_type')->get()
         );
+    }
+
+    /**
+     * Every source id Manager holds for one entity type, with its revision,
+     * epoch and state, so a client can find records that never arrived.
+     */
+    public function inventory(SyncInventoryRequest $request, SyncInventory $inventory): AnonymousResourceCollection
+    {
+        /** @var Installation $installation */
+        $installation = $request->attributes->get('installation');
+
+        $page = $inventory->page($installation, $request->validated('entity_type'), $request->validated('cursor'), $request->perPage());
+
+        return SyncInventoryRecordResource::collection($page['records'])
+            ->additional(['meta' => ['next_cursor' => $page['next_cursor']]]);
     }
 
     public function startSession(Request $request): JsonResponse

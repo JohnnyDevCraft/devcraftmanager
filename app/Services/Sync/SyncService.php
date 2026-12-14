@@ -293,8 +293,9 @@ class SyncService
 
             $received[] = ['sync_session_id' => $session->id, 'entity_type' => $entityType, 'source_id' => $sourceId];
 
-            // A tombstone at the same or later revision wins: stale requests
-            // must not recreate deleted records.
+            // Stale requests must not recreate deleted records. A source
+            // tombstone wins at the same or a later revision; an inferred one
+            // only at a later revision, so a resend repairs a false deletion.
             $tombstone = SyncTombstone::query()
                 ->where('installation_id', $installation->id)
                 ->where('entity_type', $entityType)
@@ -302,7 +303,7 @@ class SyncService
                 ->where('source_epoch', $session->source_epoch)
                 ->first();
 
-            if ($tombstone !== null && $tombstone->source_revision >= $revision) {
+            if ($tombstone !== null && $this->tombstoneBlocks($tombstone, $revision)) {
                 continue;
             }
 
@@ -334,6 +335,7 @@ class SyncService
 
                 $counts['created']++;
                 $applier->applied($model, true, null);
+                $this->clearInferredTombstone($tombstone);
 
                 continue;
             }
@@ -348,6 +350,7 @@ class SyncService
             $existing->forceFill($attributes)->save();
             $counts['updated']++;
             $applier->applied($existing, false, is_string($previousStatus) ? $previousStatus : null);
+            $this->clearInferredTombstone($tombstone);
         }
 
         foreach (array_chunk($received, 500) as $chunk) {
@@ -357,6 +360,24 @@ class SyncService
         $this->advanceCursor($installation, $entityType, $session->source_epoch, $maxRevision);
 
         return $counts;
+    }
+
+    protected function tombstoneBlocks(SyncTombstone $tombstone, int $revision): bool
+    {
+        return $tombstone->origin === TombstoneOrigin::Source
+            ? $tombstone->source_revision >= $revision
+            : $tombstone->source_revision > $revision;
+    }
+
+    /**
+     * A live record that passed an inferred tombstone proves the deletion was
+     * wrong, so the tombstone goes.
+     */
+    protected function clearInferredTombstone(?SyncTombstone $tombstone): void
+    {
+        if ($tombstone?->origin === TombstoneOrigin::Inferred) {
+            $tombstone->delete();
+        }
     }
 
     /**
