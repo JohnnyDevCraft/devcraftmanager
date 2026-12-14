@@ -36,6 +36,17 @@ class FakeDevCraftInstallation
     }
 
     /**
+     * Create and register a fake installation.
+     */
+    public static function registered(TestCase $test, ?User $user = null): static
+    {
+        $fake = new static($test, $user);
+        $fake->register()->assertCreated();
+
+        return $fake;
+    }
+
+    /**
      * Authenticate subsequent requests as this installation's user + client.
      */
     public function authenticate(array $scopes = ['sync']): static
@@ -105,6 +116,32 @@ class FakeDevCraftInstallation
         ], $this->headers());
     }
 
+    /**
+     * Close a session the way the SDLC does: optionally with a reported status
+     * and the declaration that every record it still has was sent.
+     */
+    public function finishSession(string $sessionId, ?string $status = null, ?bool $coverageComplete = null, ?string $errorMessage = null): TestResponse
+    {
+        return $this->completeSession($sessionId, array_filter([
+            'status' => $status,
+            'coverage_complete' => $coverageComplete,
+            'error_message' => $errorMessage,
+        ], fn (mixed $value): bool => $value !== null));
+    }
+
+    public function inventory(string $entityType, ?string $cursor = null, ?int $perPage = null): TestResponse
+    {
+        $this->authenticate();
+
+        $query = http_build_query(array_filter([
+            'entity_type' => $entityType,
+            'cursor' => $cursor,
+            'per_page' => $perPage,
+        ], fn (mixed $value): bool => $value !== null));
+
+        return $this->test->getJson("/api/v1/sync/inventory?{$query}", $this->headers());
+    }
+
     public function completeSession(string $sessionId, array $payload = []): TestResponse
     {
         $this->authenticate();
@@ -117,7 +154,7 @@ class FakeDevCraftInstallation
      *
      * @param  array<string, array<int, array<string, mixed>>>  $entities  entity type => records
      */
-    public function fullSync(array $entities, string $type = 'Full'): string
+    public function fullSync(array $entities, string $type = 'Full', ?bool $coverageComplete = null): string
     {
         $session = $this->startSession($type);
         $session->assertSuccessful();
@@ -129,7 +166,7 @@ class FakeDevCraftInstallation
             $this->sendBatch($sessionId, $batchNumber++, $entityType, $records)->assertSuccessful();
         }
 
-        $this->completeSession($sessionId)->assertSuccessful();
+        $this->finishSession($sessionId, coverageComplete: $coverageComplete)->assertSuccessful();
 
         return $sessionId;
     }
@@ -184,6 +221,22 @@ class FakeDevCraftInstallation
     }
 
     /**
+     * Build a source deletion envelope, as the SDLC sends it: no data and the
+     * time the record was deleted.
+     *
+     * @return array<string, mixed>
+     */
+    public function tombstone(string $sourceId, ?int $revision = null): array
+    {
+        return [
+            'source_id' => $sourceId,
+            'source_revision' => $revision ?? $this->nextRevision(),
+            'deleted' => true,
+            'deleted_at' => now()->toIso8601String(),
+        ];
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $records
      */
     public static function hashRecords(array $records): string
@@ -209,6 +262,19 @@ class FakeDevCraftInstallation
             'governance' => '# Governance',
             ...$overrides,
         ];
+    }
+
+    /**
+     * A project without a remote URL, opted in as local-only.
+     *
+     * @return array<string, mixed>
+     */
+    public static function localOnlyProjectData(array $overrides = []): array
+    {
+        $data = static::projectData(['local_only' => true, ...$overrides]);
+        unset($data['remote_repo_url']);
+
+        return [...$data, ...array_intersect_key($overrides, ['remote_repo_url' => true])];
     }
 
     /**

@@ -5,11 +5,14 @@ namespace App\Services\Sync;
 use App\Enums\SyncBatchStatus;
 use App\Enums\SyncSessionStatus;
 use App\Enums\SyncType;
+use App\Enums\TombstoneOrigin;
 use App\Exceptions\SyncConflictException;
+use App\Exceptions\SyncEpochSupersededException;
 use App\Models\Installation;
 use App\Models\SyncBatch;
 use App\Models\SyncCursor;
 use App\Models\SyncSession;
+use App\Models\SyncSessionRecord;
 use App\Models\SyncTombstone;
 use App\Services\Sync\Appliers\EntityApplier;
 use App\Services\Sync\Appliers\FeatureApplier;
@@ -22,7 +25,6 @@ use App\Services\Sync\Appliers\WorkItemApplier;
 use App\Services\Sync\Appliers\WorkItemProjectApplier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class SyncService
@@ -43,9 +45,18 @@ class SyncService
         'feature_logs' => FeatureLogApplier::class,
     ];
 
+    public const string ABANDONED_SESSION_MESSAGE = 'Abandoned: no activity for 24 hours';
+
+    public function __construct(
+        protected SyncEpochLedger $epochs,
+        protected SessionReconciler $reconciler,
+    ) {}
+
     /**
      * Open a synchronization session. Re-sending the same client request id
      * returns the already-created session so interrupted services can resume.
+     *
+     * @throws SyncEpochSupersededException
      */
     public function startSession(
         Installation $installation,
@@ -61,6 +72,13 @@ class SyncService
         if ($existing !== null) {
             return $existing;
         }
+
+        if ($this->epochs->isSuperseded($installation, $sourceEpoch)) {
+            throw new SyncEpochSupersededException;
+        }
+
+        $this->closeAbandonedSessions($installation);
+        $this->epochs->adoptIfFirst($installation, $sourceEpoch);
 
         return SyncSession::create([
             'installation_id' => $installation->id,
@@ -124,6 +142,11 @@ class SyncService
         }
 
         $installation = $session->installation;
+
+        if ($this->epochs->isSuperseded($installation, $session->source_epoch)) {
+            throw new SyncEpochSupersededException;
+        }
+
         $this->ensureCursorEpoch($installation, $entityType, $session);
 
         $batch = SyncBatch::create([
@@ -167,11 +190,11 @@ class SyncService
     }
 
     /**
-     * Close a session. After a complete authoritative snapshot (Full or
-     * Reconciliation), records that were not part of the snapshot are
-     * tombstoned and removed.
+     * Close a session. Deletions are inferred only after a Full or
+     * Reconciliation session that completed with every batch processed and
+     * that the client declared complete (see SessionReconciler).
      */
-    public function completeSession(SyncSession $session, ?SyncSessionStatus $reported = null): SyncSession
+    public function completeSession(SyncSession $session, ?SyncSessionStatus $reported = null, bool $coverageComplete = false): SyncSession
     {
         if ($session->isFinished()) {
             return $session;
@@ -179,10 +202,11 @@ class SyncService
 
         $status = $reported ?? SyncSessionStatus::Completed;
         $installation = $session->installation;
+        $session->forceFill(['coverage_complete' => $coverageComplete])->save();
 
         DB::transaction(function () use ($session, $status, $installation): void {
-            if ($status === SyncSessionStatus::Completed && $session->sync_type->isAuthoritativeSnapshot()) {
-                $this->reconcileDeletions($session);
+            if ($this->reconciler->mayInferDeletions($session, $status)) {
+                $session->records_deleted += $this->reconciler->inferDeletions($session);
             }
 
             $syncedTypes = $session->batches()->pluck('entity_type')->unique();
@@ -199,6 +223,8 @@ class SyncService
                 'status' => $status,
                 'completed_at' => now(),
             ])->save();
+
+            $this->reconciler->forget($session);
 
             if ($status === SyncSessionStatus::Completed || $status === SyncSessionStatus::Partial) {
                 $installation->forceFill(['last_successful_sync_at' => now(), 'last_sync_error' => null])->save();
@@ -217,6 +243,8 @@ class SyncService
             'completed_at' => now(),
             'error_message' => $message,
         ])->save();
+
+        $this->reconciler->forget($session);
 
         $session->installation->forceFill([
             'last_failed_sync_at' => now(),
@@ -242,6 +270,7 @@ class SyncService
         $counts = ['created' => 0, 'updated' => 0, 'deleted' => 0];
         $modelClass = $applier->modelClass();
         $maxRevision = 0;
+        $received = [];
 
         foreach ($records as $index => $record) {
             $sourceId = $record['source_id'] ?? null;
@@ -262,6 +291,8 @@ class SyncService
                 continue;
             }
 
+            $received[] = ['sync_session_id' => $session->id, 'entity_type' => $entityType, 'source_id' => $sourceId];
+
             // A tombstone at the same or later revision wins: stale requests
             // must not recreate deleted records.
             $tombstone = SyncTombstone::query()
@@ -281,8 +312,8 @@ class SyncService
                 ->where('source_id', $sourceId)
                 ->first();
 
-            if ($existing !== null && (int) $existing->getAttribute('source_revision') >= $revision && ! $existing->trashed()) {
-                // Unchanged or out-of-order record: nothing to do.
+            if ($existing !== null && ! $existing->trashed() && $this->holdsRevision($existing, $session, $revision)) {
+                // Unchanged or out-of-order record of the same epoch: nothing to do.
                 continue;
             }
 
@@ -290,6 +321,7 @@ class SyncService
             $attributes = [
                 ...$applier->attributes($data, $installation),
                 'source_revision' => $revision,
+                'source_epoch' => $session->source_epoch,
                 'synced_at' => now(),
             ];
 
@@ -318,9 +350,23 @@ class SyncService
             $applier->applied($existing, false, is_string($previousStatus) ? $previousStatus : null);
         }
 
+        foreach (array_chunk($received, 500) as $chunk) {
+            SyncSessionRecord::query()->insertOrIgnore($chunk);
+        }
+
         $this->advanceCursor($installation, $entityType, $session->source_epoch, $maxRevision);
 
         return $counts;
+    }
+
+    /**
+     * Whether a stored row already holds this revision or a newer one. Rows
+     * from another epoch, or with no epoch, never do.
+     */
+    protected function holdsRevision(Model $row, SyncSession $session, int $revision): bool
+    {
+        return $row->getAttribute('source_epoch') === $session->source_epoch
+            && (int) $row->getAttribute('source_revision') >= $revision;
     }
 
     /**
@@ -336,74 +382,63 @@ class SyncService
         int $revision,
         array $record,
     ): int {
-        SyncTombstone::query()->upsert([
-            [
-                'id' => (string) Str::uuid(),
-                'installation_id' => $installation->id,
-                'entity_type' => $entityType,
-                'source_id' => $sourceId,
-                'source_epoch' => $session->source_epoch,
-                'source_revision' => $revision,
-                'source_deleted_at' => isset($record['deleted_at']) ? now()->parse($record['deleted_at']) : null,
-                'received_at' => now(),
-            ],
-        ], ['installation_id', 'entity_type', 'source_id', 'source_epoch'], ['source_revision', 'source_deleted_at', 'received_at']);
-
         $existing = $modelClass::query()
             ->where('installation_id', $installation->id)
             ->where('source_id', $sourceId)
             ->first();
 
+        // A deletion older than the live row (same epoch) changes nothing.
+        if ($existing !== null && $this->holdsRevision($existing, $session, $revision + 1)) {
+            return 0;
+        }
+
+        $this->recordSourceTombstone($session, $installation, $entityType, $sourceId, $revision, $record);
+
         if ($existing === null) {
             return 0;
         }
 
-        $existing->forceFill(['source_revision' => $revision, 'synced_at' => now()])->save();
+        $existing->forceFill([
+            'source_revision' => $revision,
+            'source_epoch' => $session->source_epoch,
+            'synced_at' => now(),
+        ])->save();
         $existing->delete();
 
         return 1;
     }
 
     /**
-     * After a complete authoritative snapshot, soft delete records of the
-     * synchronized entity types that the snapshot did not mention.
+     * Store a source tombstone without ever lowering an existing tombstone's
+     * revision.
+     *
+     * @param  array<string, mixed>  $record
      */
-    protected function reconcileDeletions(SyncSession $session): void
-    {
-        $installation = $session->installation;
-        $syncedTypes = $session->batches()
-            ->where('status', SyncBatchStatus::Processed)
-            ->pluck('entity_type')
-            ->unique();
+    protected function recordSourceTombstone(
+        SyncSession $session,
+        Installation $installation,
+        string $entityType,
+        string $sourceId,
+        int $revision,
+        array $record,
+    ): void {
+        $tombstone = SyncTombstone::query()->firstOrNew([
+            'installation_id' => $installation->id,
+            'entity_type' => $entityType,
+            'source_id' => $sourceId,
+            'source_epoch' => $session->source_epoch,
+        ]);
 
-        foreach ($syncedTypes as $entityType) {
-            $modelClass = (app(self::ENTITY_APPLIERS[$entityType]))->modelClass();
-
-            $stale = $modelClass::query()
-                ->where('installation_id', $installation->id)
-                ->where('synced_at', '<', $session->started_at)
-                ->get();
-
-            foreach ($stale as $model) {
-                SyncTombstone::query()->upsert([
-                    [
-                        'id' => (string) Str::uuid(),
-                        'installation_id' => $installation->id,
-                        'entity_type' => $entityType,
-                        'source_id' => $model->getAttribute('source_id'),
-                        'source_epoch' => $session->source_epoch,
-                        'source_revision' => (int) $model->getAttribute('source_revision'),
-                        'source_deleted_at' => null,
-                        'received_at' => now(),
-                    ],
-                ], ['installation_id', 'entity_type', 'source_id', 'source_epoch'], ['source_revision', 'received_at']);
-
-                $model->delete();
-                $session->records_deleted++;
-            }
+        if ($tombstone->exists && $tombstone->source_revision > $revision) {
+            return;
         }
 
-        $session->save();
+        $tombstone->forceFill([
+            'source_revision' => $revision,
+            'origin' => TombstoneOrigin::Source,
+            'source_deleted_at' => isset($record['deleted_at']) ? now()->parse($record['deleted_at']) : null,
+            'received_at' => now(),
+        ])->save();
     }
 
     /**
@@ -414,6 +449,10 @@ class SyncService
      */
     protected function ensureCursorEpoch(Installation $installation, string $entityType, SyncSession $session): void
     {
+        if ($session->sync_type->isAuthoritativeSnapshot()) {
+            $this->epochs->adopt($installation, $session->source_epoch);
+        }
+
         $cursor = SyncCursor::query()
             ->where('installation_id', $installation->id)
             ->where('entity_type', $entityType)
@@ -439,6 +478,33 @@ class SyncService
         throw new SyncConflictException(
             "Source epoch changed for [{$entityType}]; a full synchronization is required."
         );
+    }
+
+    /**
+     * Close the installation's unfinished sessions that have had no activity
+     * for the configured time, and drop their membership. This is
+     * housekeeping, not a sync result, so the installation's health is not
+     * changed. Active sessions are never touched.
+     */
+    protected function closeAbandonedSessions(Installation $installation): void
+    {
+        $cutoff = now()->subHours((int) config('devcraft.sync.abandoned_session_hours'));
+
+        SyncSession::query()
+            ->where('installation_id', $installation->id)
+            ->whereIn('status', [SyncSessionStatus::Started, SyncSessionStatus::Processing])
+            ->withMax('batches', 'received_at')
+            ->get()
+            ->filter(fn (SyncSession $session): bool => now()->parse($session->getAttribute('batches_max_received_at') ?? $session->started_at)->lt($cutoff))
+            ->each(function (SyncSession $session): void {
+                $session->forceFill([
+                    'status' => SyncSessionStatus::Failed,
+                    'completed_at' => now(),
+                    'error_message' => self::ABANDONED_SESSION_MESSAGE,
+                ])->save();
+
+                $this->reconciler->forget($session);
+            });
     }
 
     protected function cursorFor(Installation $installation, string $entityType, string $sourceEpoch): SyncCursor

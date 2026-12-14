@@ -189,9 +189,10 @@ test('a full snapshot reconciles deletions for records it no longer contains', f
 
     $this->travel(1)->minutes();
 
+    // WI-151: deletions are inferred only when the client declares coverage.
     $fake->fullSync([
         'projects' => [$fake->record($keepId, FakeDevCraftInstallation::projectData(['name' => 'Keep']), revision: 2)],
-    ]);
+    ], coverageComplete: true);
 
     expect(Project::count())->toBe(1)
         ->and(Project::sole()->name)->toBe('Keep')

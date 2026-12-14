@@ -29,6 +29,10 @@ return [
     'sync' => [
         'max_batch_records' => env('DEVCRAFT_SYNC_MAX_BATCH_RECORDS', 500),
         'max_document_bytes' => env('DEVCRAFT_SYNC_MAX_DOCUMENT_BYTES', 5 * 1024 * 1024),
+
+        // An unfinished session with no batch for this many hours is closed as
+        // abandoned when the installation starts another one.
+        'abandoned_session_hours' => 24,
     ],
 
     /*

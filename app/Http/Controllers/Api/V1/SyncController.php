@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Enums\SyncSessionStatus;
 use App\Enums\SyncType;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\CompleteSyncSessionRequest;
 use App\Http\Resources\SyncCursorResource;
 use App\Http\Resources\SyncSessionResource;
 use App\Models\Installation;
@@ -79,22 +79,19 @@ class SyncController extends Controller
         ]);
     }
 
-    public function completeSession(Request $request, string $sessionId): SyncSessionResource
+    public function completeSession(CompleteSyncSessionRequest $request, string $sessionId): SyncSessionResource
     {
-        $validated = $request->validate([
-            'status' => ['nullable', Rule::enum(SyncSessionStatus::class)],
-            'error_message' => ['nullable', 'string'],
-        ]);
-
         $session = $this->resolveSession($request, $sessionId);
+        $errorMessage = $request->validated('error_message');
 
-        if (isset($validated['error_message'])) {
-            $session->forceFill(['error_message' => $validated['error_message']])->save();
+        if ($errorMessage !== null) {
+            $session->forceFill(['error_message' => $errorMessage])->save();
         }
 
         $session = $this->sync->completeSession(
             $session,
-            isset($validated['status']) ? SyncSessionStatus::from($validated['status']) : null,
+            $request->reportedStatus(),
+            $request->declaresCoverageComplete(),
         );
 
         return new SyncSessionResource($session);
