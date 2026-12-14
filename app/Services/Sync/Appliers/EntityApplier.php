@@ -39,6 +39,28 @@ abstract class EntityApplier
     public function applied(Model $model, bool $created, ?string $previousStatus): void {}
 
     /**
+     * When no row has the incoming source id, return an existing row (trashed
+     * or live) that the record should take over instead of inserting a new
+     * one. The sync service adopts it only when the record is newer.
+     *
+     * @param  array<string, mixed>  $attributes  validated and resolved column values
+     * @return (Model&SynchronizedModel)|null
+     */
+    public function findReusableRow(array $attributes, Installation $installation): ?Model
+    {
+        return null;
+    }
+
+    /**
+     * Refuse an update that would break a constraint the payload cannot see.
+     *
+     * @param  array<string, mixed>  $attributes  validated and resolved column values
+     *
+     * @throws ValidationException
+     */
+    public function guardUpdate(Model $existing, array $attributes): void {}
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      *

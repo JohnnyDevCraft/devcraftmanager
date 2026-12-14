@@ -327,6 +327,22 @@ class SyncService
             ];
 
             if ($existing === null) {
+                $reusable = $applier->findReusableRow($attributes, $installation);
+
+                if ($reusable !== null && $this->holdsRevision($reusable, $session, $revision)) {
+                    // A stale copy must not take the row back.
+                    continue;
+                }
+
+                if ($reusable !== null) {
+                    $existing = $reusable;
+                    $attributes['source_id'] = $sourceId;
+                }
+            } else {
+                $applier->guardUpdate($existing, $attributes);
+            }
+
+            if ($existing === null) {
                 $model = $modelClass::create([
                     ...$attributes,
                     'installation_id' => $installation->id,
