@@ -36,7 +36,7 @@ new #[Title('Project')] class extends Component {
             ->with('workItem')
             ->get()
             ->pluck('workItem')
-            ->filter(fn ($workItem) => in_array($workItem->status, WorkItemStatus::activeStatuses(), true))
+            ->filter(fn ($workItem) => $workItem !== null && in_array($workItem->status, WorkItemStatus::activeStatuses(), true))
             ->values();
     }
 
@@ -169,13 +169,15 @@ new #[Title('Project')] class extends Component {
                 @forelse ($this->workItemLinks as $link)
                     <flux:table.row wire:key="pwi-{{ $link->id }}">
                         <flux:table.cell>
-                            <a href="{{ route('work-items.show', $link->workItem) }}" wire:navigate class="font-medium dc-link">
+                            <x-maybe-link route="work-items.show" :model="$link->workItem" :fallback="__('Deleted work item')" class="font-medium">
                                 {{ $link->workItem?->display_number }}
-                            </a>
+                            </x-maybe-link>
                         </flux:table.cell>
                         <flux:table.cell class="max-w-sm truncate">{{ $link->workItem?->name }}</flux:table.cell>
                         <flux:table.cell>
-                            <flux:badge size="sm" :color="\App\Support\StatusColor::workItem($link->workItem->status)">{{ $link->workItem?->status->value }}</flux:badge>
+                            @if ($link->workItem)
+                                <flux:badge size="sm" :color="\App\Support\StatusColor::workItem($link->workItem->status)">{{ $link->workItem->status->value }}</flux:badge>
+                            @endif
                         </flux:table.cell>
                         <flux:table.cell>
                             <flux:badge size="sm" :color="$link->writes ? 'blue' : 'zinc'">{{ $link->writes ? __('Writes') : __('Reference Only') }}</flux:badge>

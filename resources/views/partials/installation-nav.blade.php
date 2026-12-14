@@ -36,5 +36,6 @@
         <flux:navbar.item :href="route('installations.blocked', $installation)" :current="request()->routeIs('installations.blocked')" wire:navigate>{{ __('Blocked Work') }}</flux:navbar.item>
         <flux:navbar.item :href="route('installations.directives', $installation)" :current="request()->routeIs('installations.directives')" wire:navigate>{{ __('Directives') }}</flux:navbar.item>
         <flux:navbar.item :href="route('installations.sync-history', $installation)" :current="request()->routeIs('installations.sync-history')" wire:navigate>{{ __('Sync History') }}</flux:navbar.item>
+        <flux:navbar.item :href="route('installations.sync-health', $installation)" :current="request()->routeIs('installations.sync-health')" wire:navigate>{{ __('Sync Health') }}</flux:navbar.item>
     </flux:navbar>
 </div>

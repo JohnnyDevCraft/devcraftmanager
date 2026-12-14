@@ -140,7 +140,7 @@ new #[Title('Work Item')] class extends Component {
                 <div class="space-y-2">
                     @forelse ($workItem->workItemProjects as $link)
                         <div class="flex items-center justify-between gap-2 text-sm">
-                            <a href="{{ route('projects.show', $link->project) }}" wire:navigate class="dc-link">{{ $link->project->name }}</a>
+                            <x-maybe-link route="projects.show" :model="$link->project" :fallback="__('Deleted project')">{{ $link->project?->name }}</x-maybe-link>
                             <div class="flex items-center gap-2">
                                 <flux:badge size="sm" :color="$link->writes ? 'blue' : 'zinc'">
                                     {{ $link->writes ? __('Writes') : __('Reference Only') }}
