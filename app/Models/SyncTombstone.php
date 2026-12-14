@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TombstoneOrigin;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property string $source_id
  * @property string $source_epoch
  * @property int $source_revision
+ * @property TombstoneOrigin $origin
  * @property Carbon|null $source_deleted_at
  * @property Carbon $received_at
  */
@@ -29,6 +31,7 @@ class SyncTombstone extends Model
     {
         return [
             'source_revision' => 'integer',
+            'origin' => TombstoneOrigin::class,
             'source_deleted_at' => 'datetime',
             'received_at' => 'datetime',
         ];

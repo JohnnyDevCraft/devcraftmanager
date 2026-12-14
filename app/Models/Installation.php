@@ -32,6 +32,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_heartbeat_at
  * @property Carbon|null $last_successful_sync_at
  * @property Carbon|null $last_failed_sync_at
+ * @property Carbon|null $last_partial_sync_at
+ * @property string|null $last_partial_sync_message
  * @property string|null $last_sync_error
  * @property bool $is_enabled
  * @property bool $remote_directives_enabled
@@ -58,6 +60,7 @@ class Installation extends Model
             'last_heartbeat_at' => 'datetime',
             'last_successful_sync_at' => 'datetime',
             'last_failed_sync_at' => 'datetime',
+            'last_partial_sync_at' => 'datetime',
             'is_enabled' => 'boolean',
             'remote_directives_enabled' => 'boolean',
             'disconnected_at' => 'datetime',
@@ -150,6 +153,22 @@ class Installation extends Model
     public function syncCursors(): HasMany
     {
         return $this->hasMany(SyncCursor::class);
+    }
+
+    /**
+     * @return HasMany<SyncEpoch, $this>
+     */
+    public function syncEpochs(): HasMany
+    {
+        return $this->hasMany(SyncEpoch::class);
+    }
+
+    /**
+     * @return HasMany<SyncRejection, $this>
+     */
+    public function syncRejections(): HasMany
+    {
+        return $this->hasMany(SyncRejection::class);
     }
 
     /**
