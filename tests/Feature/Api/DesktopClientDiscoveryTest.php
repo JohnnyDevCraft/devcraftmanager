@@ -41,7 +41,7 @@ test('returns configured public client', function () {
             'scopes' => ['sync'],
             'pkce' => 'S256',
             'protocol_version' => '1',
-            'capabilities' => [],
+            'capabilities' => ['local-only-projects', 'sync-inventory'],
         ]);
 });
 
@@ -95,7 +95,7 @@ test('capabilities reflect config', function () {
 
     $this->getJson('/api/v1/oauth/desktop-client')
         ->assertOk()
-        ->assertJsonPath('capabilities', []);
+        ->assertJsonPath('capabilities', ['local-only-projects', 'sync-inventory']);
 
     $clientId = config('devcraft.desktop_client.client_id');
 
@@ -110,5 +110,14 @@ test('capabilities reflect config', function () {
 
     $this->getJson('/api/v1/oauth/desktop-client')
         ->assertOk()
-        ->assertJsonPath('capabilities', ['safe-full-sync']);
+        ->assertJsonPath('capabilities', ['local-only-projects', 'sync-inventory', 'safe-full-sync']);
+});
+
+test('configured capabilities that repeat built-in ones are not duplicated', function () {
+    configureDesktopClient();
+    config()->set('devcraft.desktop_client.capabilities', ['sync-inventory', 'safe-full-sync', 'local-only-projects']);
+
+    $this->getJson('/api/v1/oauth/desktop-client')
+        ->assertOk()
+        ->assertJsonPath('capabilities', ['local-only-projects', 'sync-inventory', 'safe-full-sync']);
 });

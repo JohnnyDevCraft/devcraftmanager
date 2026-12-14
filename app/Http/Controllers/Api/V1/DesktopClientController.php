@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\Sync\SyncCapabilities;
 use Illuminate\Http\JsonResponse;
 use Laravel\Passport\Client;
 use Laravel\Passport\Passport;
@@ -13,7 +14,7 @@ class DesktopClientController extends Controller
      * Publish the public OAuth client DevCraft desktop installations use,
      * so an installation can learn it from the server it connects to.
      */
-    public function show(): JsonResponse
+    public function show(SyncCapabilities $capabilities): JsonResponse
     {
         /** @var array{client_id: string|null, redirect_uri: string, scopes: list<string>, protocol_version: string, capabilities: list<string>} $settings */
         $settings = config('devcraft.desktop_client');
@@ -34,7 +35,7 @@ class DesktopClientController extends Controller
             'scopes' => array_values($settings['scopes']),
             'pkce' => 'S256',
             'protocol_version' => $settings['protocol_version'],
-            'capabilities' => array_values($settings['capabilities']),
+            'capabilities' => $capabilities->advertised(),
         ]);
     }
 

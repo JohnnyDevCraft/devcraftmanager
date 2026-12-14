@@ -161,7 +161,8 @@ abstract class BaseTool extends Tool
             'installation_id' => $project->installation_id,
             'name' => $project->name,
             'description' => $project->description,
-            'remote_repo_url' => $project->remote_repo_url,
+            'remote_repo_url' => $project->isLocalOnly() ? null : $project->remote_repo_url,
+            'local_only' => $project->isLocalOnly(),
             'synced_at' => $project->synced_at?->toIso8601String(),
         ];
     }

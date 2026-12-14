@@ -6,8 +6,10 @@ use App\Mcp\Tools\AddFeatureCommentTool;
 use App\Mcp\Tools\AdvanceFeatureTool;
 use App\Mcp\Tools\GetFeatureDocumentTool;
 use App\Mcp\Tools\GetProjectDocumentationTool;
+use App\Mcp\Tools\GetProjectTool;
 use App\Mcp\Tools\ListBlockersTool;
 use App\Mcp\Tools\ListFeatureDocumentsTool;
+use App\Mcp\Tools\ListProjectsTool;
 use App\Mcp\Tools\ListSystemsTool;
 use App\Mcp\Tools\RunFeatureTool;
 use App\Models\Directive;
@@ -225,4 +227,30 @@ test('a viewer cannot queue directives', function () {
 
     DevCraftManagerServer::tool(RunFeatureTool::class, ['feature_id' => $feature->id])
         ->assertHasErrors(['You are not authorized to perform this operation.']);
+});
+
+test('project tools report a local-only project with a null url', function () {
+    [$user, $installation, $project] = mcpContext();
+    $project->forceFill(['remote_repo_url' => null])->save();
+
+    Passport::actingAs($user, ['mcp:read']);
+
+    DevCraftManagerServer::tool(GetProjectTool::class, ['project_id' => $project->id])
+        ->assertOk()
+        ->assertSee('"remote_repo_url":null')
+        ->assertSee('"local_only":true');
+
+    DevCraftManagerServer::tool(ListProjectsTool::class, ['system_id' => $installation->id])
+        ->assertOk()
+        ->assertSee('"local_only":true');
+});
+
+test('project tools report a remote project as not local-only', function () {
+    [$user, , $project] = mcpContext();
+
+    Passport::actingAs($user, ['mcp:read']);
+
+    DevCraftManagerServer::tool(GetProjectTool::class, ['project_id' => $project->id])
+        ->assertOk()
+        ->assertSee('"local_only":false');
 });

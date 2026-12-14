@@ -94,7 +94,13 @@ new #[Title('Project')] class extends Component {
                 <flux:separator class="my-4" />
                 <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Remote repository') }}</dt>
-                    <dd><a href="{{ $project->remote_repo_url }}" target="_blank" rel="noopener noreferrer" class="break-all dc-link underline">{{ $project->remote_repo_url }}</a></dd>
+                    <dd>
+                        @if ($project->isLocalOnly())
+                            <flux:badge size="sm" color="zinc">{{ __('Local-only') }}</flux:badge>
+                        @else
+                            <a href="{{ $project->remote_repo_url }}" target="_blank" rel="noopener noreferrer" class="break-all dc-link underline">{{ $project->remote_repo_url }}</a>
+                        @endif
+                    </dd>
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Active work items') }}</dt>
                     <dd>{{ $this->activeWorkItems->count() }}</dd>
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Active features') }}</dt>

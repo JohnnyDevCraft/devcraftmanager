@@ -181,3 +181,19 @@ test('users cannot see other users data on the dashboard', function () {
         ->assertOk()
         ->assertDontSee($foreignInstallation->name);
 });
+
+test('a local-only project shows Local-only instead of a repository link', function () {
+    [$user, , $project] = webContext();
+
+    Livewire::actingAs($user)
+        ->test('pages::projects.show', ['project' => $project])
+        ->assertSeeHtml('href="'.$project->remote_repo_url.'"')
+        ->assertDontSee('Local-only');
+
+    $project->forceFill(['remote_repo_url' => null])->save();
+
+    Livewire::actingAs($user)
+        ->test('pages::projects.show', ['project' => $project->fresh()])
+        ->assertSee('Local-only')
+        ->assertDontSeeHtml('href=""');
+});
