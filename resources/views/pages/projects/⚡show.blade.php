@@ -36,7 +36,7 @@ new #[Title('Project')] class extends Component {
             ->with('workItem')
             ->get()
             ->pluck('workItem')
-            ->filter(fn ($workItem) => in_array($workItem->status, WorkItemStatus::activeStatuses(), true))
+            ->filter(fn ($workItem) => $workItem !== null && in_array($workItem->status, WorkItemStatus::activeStatuses(), true))
             ->values();
     }
 
@@ -94,7 +94,13 @@ new #[Title('Project')] class extends Component {
                 <flux:separator class="my-4" />
                 <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Remote repository') }}</dt>
-                    <dd><a href="{{ $project->remote_repo_url }}" target="_blank" rel="noopener noreferrer" class="break-all dc-link underline">{{ $project->remote_repo_url }}</a></dd>
+                    <dd>
+                        @if ($project->isLocalOnly())
+                            <flux:badge size="sm" color="zinc">{{ __('Local-only') }}</flux:badge>
+                        @else
+                            <a href="{{ $project->remote_repo_url }}" target="_blank" rel="noopener noreferrer" class="break-all dc-link underline">{{ $project->remote_repo_url }}</a>
+                        @endif
+                    </dd>
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Active work items') }}</dt>
                     <dd>{{ $this->activeWorkItems->count() }}</dd>
                     <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Active features') }}</dt>
@@ -163,13 +169,15 @@ new #[Title('Project')] class extends Component {
                 @forelse ($this->workItemLinks as $link)
                     <flux:table.row wire:key="pwi-{{ $link->id }}">
                         <flux:table.cell>
-                            <a href="{{ route('work-items.show', $link->workItem) }}" wire:navigate class="font-medium dc-link">
+                            <x-maybe-link route="work-items.show" :model="$link->workItem" :fallback="__('Deleted work item')" class="font-medium">
                                 {{ $link->workItem?->display_number }}
-                            </a>
+                            </x-maybe-link>
                         </flux:table.cell>
                         <flux:table.cell class="max-w-sm truncate">{{ $link->workItem?->name }}</flux:table.cell>
                         <flux:table.cell>
-                            <flux:badge size="sm" :color="\App\Support\StatusColor::workItem($link->workItem->status)">{{ $link->workItem?->status->value }}</flux:badge>
+                            @if ($link->workItem)
+                                <flux:badge size="sm" :color="\App\Support\StatusColor::workItem($link->workItem->status)">{{ $link->workItem->status->value }}</flux:badge>
+                            @endif
                         </flux:table.cell>
                         <flux:table.cell>
                             <flux:badge size="sm" :color="$link->writes ? 'blue' : 'zinc'">{{ $link->writes ? __('Writes') : __('Reference Only') }}</flux:badge>

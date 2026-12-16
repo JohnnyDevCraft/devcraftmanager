@@ -7,7 +7,9 @@ use App\Models\Installation;
 use App\Models\Project;
 use App\Models\WorkItem;
 use App\Models\WorkItemProject;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class WorkItemProjectApplier extends EntityApplier
 {
@@ -36,5 +38,33 @@ class WorkItemProjectApplier extends EntityApplier
             'added_by' => $data['added_by'] ?? ProjectLinkSource::Operator->value,
             'changed_by_agent' => (bool) ($data['changed_by_agent'] ?? false),
         ];
+    }
+
+    /**
+     * A link removed and added again in DevCraft arrives with a new source id
+     * for the same work item and project; it takes over the existing row.
+     */
+    public function findReusableRow(array $attributes, Installation $installation): ?Model
+    {
+        return $this->linkFor($attributes['work_item_id'], $attributes['project_id']);
+    }
+
+    public function guardUpdate(Model $existing, array $attributes): void
+    {
+        $holder = $this->linkFor($attributes['work_item_id'], $attributes['project_id']);
+
+        if ($holder !== null && ! $holder->is($existing)) {
+            throw ValidationException::withMessages([
+                'project_source_id' => 'Another link already joins this work item and project.',
+            ]);
+        }
+    }
+
+    protected function linkFor(string $workItemId, string $projectId): ?WorkItemProject
+    {
+        return WorkItemProject::withTrashed()
+            ->where('work_item_id', $workItemId)
+            ->where('project_id', $projectId)
+            ->first();
     }
 }

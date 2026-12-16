@@ -169,8 +169,8 @@ new #[Title('Feature')] class extends Component {
 
     <flux:text class="mb-4 text-sm">
         <a href="{{ route('installations.show', $feature->installation) }}" wire:navigate class="dc-link">{{ $feature->installation->name }}</a>
-        · <a href="{{ route('work-items.show', $feature->workItem) }}" wire:navigate class="dc-link">{{ $feature->workItem?->display_number }}</a>
-        · <a href="{{ route('projects.show', $feature->project) }}" wire:navigate class="dc-link">{{ $feature->project?->name }}</a>
+        · <x-maybe-link route="work-items.show" :model="$feature->workItem" :fallback="__('Deleted work item')">{{ $feature->workItem?->display_number }}</x-maybe-link>
+        · <x-maybe-link route="projects.show" :model="$feature->project" :fallback="__('Deleted project')">{{ $feature->project?->name }}</x-maybe-link>
         · {{ __('Synced :time', ['time' => $feature->synced_at?->diffForHumans() ?? __('never')]) }}
     </flux:text>
 

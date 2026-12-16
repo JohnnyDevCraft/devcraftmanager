@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
  * @property SyncType $sync_type
  * @property SyncSessionStatus $status
  * @property string $source_epoch
+ * @property bool $coverage_complete
  * @property int $records_received
  * @property int $records_created
  * @property int $records_updated
@@ -36,6 +37,7 @@ class SyncSession extends Model
         return [
             'sync_type' => SyncType::class,
             'status' => SyncSessionStatus::class,
+            'coverage_complete' => 'boolean',
             'records_received' => 'integer',
             'records_created' => 'integer',
             'records_updated' => 'integer',
@@ -59,6 +61,14 @@ class SyncSession extends Model
     public function batches(): HasMany
     {
         return $this->hasMany(SyncBatch::class);
+    }
+
+    /**
+     * @return HasMany<SyncSessionRecord, $this>
+     */
+    public function records(): HasMany
+    {
+        return $this->hasMany(SyncSessionRecord::class);
     }
 
     public function isFinished(): bool

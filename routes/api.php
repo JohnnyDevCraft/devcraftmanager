@@ -26,6 +26,7 @@ Route::prefix('v1')->name('api.v1.')->middleware(['auth:api', CheckToken::using(
         Route::post('installations/disconnect', [InstallationController::class, 'disconnect'])->name('installations.disconnect');
 
         Route::get('sync/cursors', [SyncController::class, 'cursors'])->name('sync.cursors');
+        Route::get('sync/inventory', [SyncController::class, 'inventory'])->name('sync.inventory');
         Route::post('sync/sessions', [SyncController::class, 'startSession'])->name('sync.sessions.store');
         Route::put('sync/sessions/{sessionId}/batches/{batchNumber}', [SyncController::class, 'applyBatch'])
             ->whereNumber('batchNumber')

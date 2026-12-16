@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InstallationRole;
 use App\Enums\InstallationStatus;
+use Carbon\CarbonInterface;
 use Database\Factories\InstallationFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -32,6 +33,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $last_heartbeat_at
  * @property Carbon|null $last_successful_sync_at
  * @property Carbon|null $last_failed_sync_at
+ * @property Carbon|null $last_partial_sync_at
+ * @property string|null $last_partial_sync_message
  * @property string|null $last_sync_error
  * @property bool $is_enabled
  * @property bool $remote_directives_enabled
@@ -58,6 +61,7 @@ class Installation extends Model
             'last_heartbeat_at' => 'datetime',
             'last_successful_sync_at' => 'datetime',
             'last_failed_sync_at' => 'datetime',
+            'last_partial_sync_at' => 'datetime',
             'is_enabled' => 'boolean',
             'remote_directives_enabled' => 'boolean',
             'disconnected_at' => 'datetime',
@@ -153,6 +157,22 @@ class Installation extends Model
     }
 
     /**
+     * @return HasMany<SyncEpoch, $this>
+     */
+    public function syncEpochs(): HasMany
+    {
+        return $this->hasMany(SyncEpoch::class);
+    }
+
+    /**
+     * @return HasMany<SyncRejection, $this>
+     */
+    public function syncRejections(): HasMany
+    {
+        return $this->hasMany(SyncRejection::class);
+    }
+
+    /**
      * Compute connectivity from heartbeat and synchronization timestamps.
      */
     public function status(?Carbon $now = null): InstallationStatus
@@ -167,7 +187,7 @@ class Installation extends Model
             return InstallationStatus::Disabled;
         }
 
-        $lastSeen = collect([$this->last_heartbeat_at, $this->last_successful_sync_at])
+        $lastSeen = collect([$this->last_heartbeat_at, $this->last_successful_sync_at, $this->last_partial_sync_at])
             ->filter()
             ->max();
 
@@ -186,6 +206,32 @@ class Installation extends Model
         }
 
         return InstallationStatus::Offline;
+    }
+
+    /**
+     * The latest synchronization that reached Manager, successful or partial.
+     */
+    public function lastSyncAt(): ?CarbonInterface
+    {
+        return collect([$this->last_successful_sync_at, $this->last_partial_sync_at])->filter()->max();
+    }
+
+    /**
+     * Whether the latest synchronization left records behind.
+     */
+    public function lastSyncWasPartial(): bool
+    {
+        return $this->last_partial_sync_at !== null
+            && ($this->last_successful_sync_at === null || $this->last_partial_sync_at->gt($this->last_successful_sync_at));
+    }
+
+    /**
+     * Rejected records still waiting for a fix. Uses a preloaded
+     * open_rejections_count when the query provided one.
+     */
+    public function openRejectionCount(): int
+    {
+        return (int) ($this->getAttribute('open_rejections_count') ?? $this->syncRejections()->open()->count());
     }
 
     public function isOnline(): bool

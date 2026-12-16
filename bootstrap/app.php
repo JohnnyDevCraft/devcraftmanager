@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\SyncConflictException;
+use App\Exceptions\SyncRecordRejectedException;
 use App\Http\Middleware\EnsureInstallationBound;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -40,5 +41,13 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             return null;
+        });
+
+        $exceptions->render(function (SyncRecordRejectedException $exception, Request $request) {
+            if ($exception->entityType === null || ! ($request->is('api/*') || $request->expectsJson())) {
+                return null;
+            }
+
+            return response()->json($exception->toResponseBody(), $exception->status);
         });
     })->create();

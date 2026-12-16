@@ -29,4 +29,12 @@ class ProjectFactory extends Factory
             'governance' => null,
         ];
     }
+
+    /**
+     * A project that exists only on its installation, with no remote URL.
+     */
+    public function localOnly(): static
+    {
+        return $this->state(fn (): array => ['remote_repo_url' => null]);
+    }
 }

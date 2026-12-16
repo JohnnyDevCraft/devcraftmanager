@@ -51,6 +51,8 @@ Represents a connected DevCraft SDLC installation.
 - `last_heartbeat_at` — DATETIME(6), NULL. Last heartbeat received.
 - `last_successful_sync_at` — DATETIME(6), NULL. Last completed synchronization session.
 - `last_failed_sync_at` — DATETIME(6), NULL. Last failed synchronization session.
+- `last_partial_sync_at` — DATETIME(6), NULL. Last session that finished Partial (records were left behind).
+- `last_partial_sync_message` — TEXT, NULL. Message of the last partial session.
 - `last_sync_error` — TEXT, NULL. Message from the last failed synchronization.
 - `is_enabled` — BOOLEAN, NN, default `true`. Disabled installations are rejected at the API.
 - `remote_directives_enabled` — BOOLEAN, NN, default `false`. Gate for queuing directives.
@@ -58,7 +60,7 @@ Represents a connected DevCraft SDLC installation.
 - `created_at` / `updated_at` — DATETIME(6), NN. Record timestamps.
 - `deleted_at` — DATETIME(6), NULL. Soft delete marker.
 
-Online, Stale and Offline status is computed from `last_heartbeat_at` / `last_successful_sync_at` relative to `sync_interval_seconds`; Disabled and Disconnected are computed from `is_enabled` and `disconnected_at`.
+Online, Stale and Offline status is computed from the latest of `last_heartbeat_at`, `last_successful_sync_at` and `last_partial_sync_at` relative to `sync_interval_seconds`; Disabled and Disconnected are computed from `is_enabled` and `disconnected_at`.
 
 ## installation_users
 
@@ -83,6 +85,12 @@ Binds an installation to the OAuth client and user that may act for it.
 - `revoked_at` — DATETIME(6), NULL. Revoked grants deny API access even for live tokens.
 - `created_at` / `updated_at` — DATETIME(6), NN. Record timestamps.
 
+## Synchronized tables: common columns
+
+Every synchronized table (`projects`, `repo_groups`, `repos`, `work_items`, `work_item_projects`, `features`, `feature_docs`, `feature_logs`) also has:
+
+- `source_epoch` — CHAR(36), NULL. Source epoch of the stored revision. Revisions are compared only within one epoch; null counts as another epoch.
+
 ## projects
 
 Synchronized from DevCraft `Project`, including all seven documentation fields.
@@ -94,7 +102,7 @@ Synchronized from DevCraft `Project`, including all seven documentation fields.
 - `synced_at` — DATETIME(6), NN. When Manager last applied this record.
 - `name` — VARCHAR(400), NN. Project name.
 - `description` — LONGTEXT, NULL. Project description.
-- `remote_repo_url` — VARCHAR(2048), NN. Remote repository URL; embedded credentials are stripped on ingest.
+- `remote_repo_url` — VARCHAR(2048), NULL. Remote repository URL; embedded credentials are stripped on ingest. Null for a local-only project (accepted only with `local_only: true`).
 - `architecture` — LONGTEXT, NN. Project architecture documentation (Markdown preserved).
 - `discovery` — LONGTEXT, NULL. Project discovery documentation.
 - `theme` — LONGTEXT, NULL. Project theme documentation.
@@ -305,6 +313,7 @@ Append-only execution timeline for directives.
 - `sync_type` — VARCHAR(32), NN. One of `Full`, `Incremental`, `Reconciliation`.
 - `status` — VARCHAR(32), NN. One of `Started`, `Processing`, `Completed`, `Partial`, `Failed`.
 - `source_epoch` — CHAR(36), NN. The epoch the session synchronizes against.
+- `coverage_complete` — BOOLEAN, NN, default `false`. The client declared that it sent every record it still has; required before any deletion is inferred.
 - `records_received` — INT UNSIGNED, NN, default `0`. Totals accumulated across batches.
 - `records_created` — INT UNSIGNED, NN, default `0`.
 - `records_updated` — INT UNSIGNED, NN, default `0`.
@@ -338,9 +347,47 @@ Prevents stale synchronization requests from recreating deleted records.
 - `entity_type` — VARCHAR(100), NN. Deleted entity's type.
 - `source_id` — CHAR(36), NN. Deleted entity's source GUID.
 - `source_epoch` — CHAR(36), NN. Epoch the deletion belongs to.
-- `source_revision` — BIGINT UNSIGNED, NN. Revision at deletion; records at or below it are never recreated.
+- `source_revision` — BIGINT UNSIGNED, NN. Revision at deletion; a source tombstone blocks records at or below it.
+- `origin` — VARCHAR(16), NN, default `source`. `source` (sent by the installation) or `inferred` (written by a reconciliation). An inferred tombstone yields to a live record at the same or a higher revision.
 - `source_deleted_at` — DATETIME(6), NULL. Source-reported deletion time.
 - `received_at` — DATETIME(6), NN. When Manager recorded the tombstone.
+
+## sync_session_records
+
+Membership of a synchronization session: every live record it received.
+
+- `id` — BIGINT UNSIGNED, NN, PK.
+- `sync_session_id` — CHAR(36), NN, FK → sync_sessions.id (cascade). UQ(sync_session_id, entity_type, source_id).
+- `entity_type` — VARCHAR(100), NN.
+- `source_id` — CHAR(36), NN.
+
+Rows are removed when the session finishes or is closed as abandoned.
+
+## sync_epochs
+
+Per-installation source epoch history.
+
+- `id` — CHAR(36), NN, PK.
+- `installation_id` — CHAR(36), NN, FK → installations.id. UQ(installation_id, source_epoch).
+- `source_epoch` — CHAR(36), NN.
+- `adopted_at` — DATETIME(6), NN. When the epoch became current.
+- `superseded_at` — DATETIME(6), NULL. Set when a newer epoch was adopted; sessions under a superseded epoch are refused.
+
+## sync_rejections
+
+Records Manager refused, kept until they are accepted or deleted by the source.
+
+- `id` — CHAR(36), NN, PK.
+- `installation_id` — CHAR(36), NN, FK → installations.id. UQ(installation_id, entity_type, source_id); index (installation_id, resolved_at).
+- `entity_type` — VARCHAR(100), NN.
+- `source_id` — CHAR(36), NN.
+- `reason_code` — VARCHAR(32), NN. `missing_parent` or `invalid_record`.
+- `message` — TEXT, NN. Validation message (no class names, contents or credentials).
+- `parent_entity_type` — VARCHAR(100), NULL. For `missing_parent`.
+- `parent_source_id` — CHAR(36), NULL. For `missing_parent`.
+- `first_seen_at` — DATETIME(6), NN.
+- `last_seen_at` — DATETIME(6), NN.
+- `resolved_at` — DATETIME(6), NULL. Null while open.
 
 ## workflow_history
 

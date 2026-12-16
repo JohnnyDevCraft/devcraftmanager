@@ -2,8 +2,10 @@
 
 namespace App\Services\Sync\Appliers;
 
+use App\Exceptions\SyncRecordRejectedException;
 use App\Models\Contracts\SynchronizedModel;
 use App\Models\Installation;
+use App\Services\Sync\SyncService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -39,6 +41,28 @@ abstract class EntityApplier
     public function applied(Model $model, bool $created, ?string $previousStatus): void {}
 
     /**
+     * When no row has the incoming source id, return an existing row (trashed
+     * or live) that the record should take over instead of inserting a new
+     * one. The sync service adopts it only when the record is newer.
+     *
+     * @param  array<string, mixed>  $attributes  validated and resolved column values
+     * @return (Model&SynchronizedModel)|null
+     */
+    public function findReusableRow(array $attributes, Installation $installation): ?Model
+    {
+        return null;
+    }
+
+    /**
+     * Refuse an update that would break a constraint the payload cannot see.
+     *
+     * @param  array<string, mixed>  $attributes  validated and resolved column values
+     *
+     * @throws ValidationException
+     */
+    public function guardUpdate(Model $existing, array $attributes): void {}
+
+    /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      *
@@ -68,12 +92,27 @@ abstract class EntityApplier
             ->first();
 
         if ($parent === null) {
-            throw ValidationException::withMessages([
-                $field => "Referenced {$class} with source id {$sourceId} has not been synchronized.",
-            ]);
+            throw SyncRecordRejectedException::missingParent($field, $this->entityTypeOf($class), $sourceId);
         }
 
         return $parent;
+    }
+
+    /**
+     * The wire entity type of a synchronized model class, so messages never
+     * expose PHP class names.
+     *
+     * @param  class-string<Model>  $class
+     */
+    protected function entityTypeOf(string $class): string
+    {
+        foreach (SyncService::ENTITY_APPLIERS as $entityType => $applierClass) {
+            if (app($applierClass)->modelClass() === $class) {
+                return $entityType;
+            }
+        }
+
+        return 'parent';
     }
 
     /**

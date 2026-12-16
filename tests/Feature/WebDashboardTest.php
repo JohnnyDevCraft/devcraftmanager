@@ -5,6 +5,7 @@ use App\Models\Feature;
 use App\Models\FeatureDoc;
 use App\Models\Installation;
 use App\Models\Project;
+use App\Models\SyncRejection;
 use App\Models\User;
 use App\Models\WorkItem;
 use Livewire\Livewire;
@@ -180,4 +181,54 @@ test('users cannot see other users data on the dashboard', function () {
         ->get(route('dashboard'))
         ->assertOk()
         ->assertDontSee($foreignInstallation->name);
+});
+
+test('a local-only project shows Local-only instead of a repository link', function () {
+    [$user, , $project] = webContext();
+
+    Livewire::actingAs($user)
+        ->test('pages::projects.show', ['project' => $project])
+        ->assertSeeHtml('href="'.$project->remote_repo_url.'"')
+        ->assertDontSee('Local-only');
+
+    $project->forceFill(['remote_repo_url' => null])->save();
+
+    Livewire::actingAs($user)
+        ->test('pages::projects.show', ['project' => $project->fresh()])
+        ->assertSee('Local-only')
+        ->assertDontSeeHtml('href=""');
+});
+
+test('a partial sync is shown with the open rejection count in the header, overview and dashboard', function () {
+    [$user, $installation] = webContext();
+    $installation->forceFill([
+        'last_successful_sync_at' => now()->subHours(2),
+        'last_partial_sync_at' => now()->subMinute(),
+        'last_partial_sync_message' => '2 records held',
+    ])->save();
+    SyncRejection::factory()->count(2)->create(['installation_id' => $installation->id]);
+    SyncRejection::factory()->resolved()->create(['installation_id' => $installation->id]);
+
+    $this->actingAs($user)->get(route('installations.show', $installation))
+        ->assertOk()
+        ->assertSee('Partial sync')
+        ->assertSee('2 open rejections')
+        ->assertSee('2 records held');
+
+    $this->actingAs($user)->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Partial sync')
+        ->assertSee('2 open rejections');
+});
+
+test('a recent partial sync keeps the stale data badge away', function () {
+    [$user, $installation] = webContext();
+    $installation->forceFill([
+        'last_successful_sync_at' => now()->subDay(),
+        'last_partial_sync_at' => now()->subMinute(),
+    ])->save();
+
+    $this->actingAs($user)->get(route('installations.show', $installation))
+        ->assertOk()
+        ->assertDontSee('Stale data');
 });

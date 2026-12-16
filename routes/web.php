@@ -17,6 +17,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::livewire('installations/{installation}/blocked', 'pages::installations.blocked')->name('installations.blocked');
     Route::livewire('installations/{installation}/directives', 'pages::installations.directives')->name('installations.directives');
     Route::livewire('installations/{installation}/sync-history', 'pages::installations.sync-history')->name('installations.sync-history');
+    Route::livewire('installations/{installation}/sync-health', 'pages::installations.sync-health')->name('installations.sync-health');
 
     Route::livewire('work-items/{workItem}', 'pages::work-items.show')->name('work-items.show');
     Route::livewire('features/{feature}', 'pages::features.show')->name('features.show');

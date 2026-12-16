@@ -57,6 +57,30 @@ components:
         registered_at: { type: [string, "null"], format: date-time }
         last_heartbeat_at: { type: [string, "null"], format: date-time }
         last_successful_sync_at: { type: [string, "null"], format: date-time }
+    SyncInventoryRecord:
+      type: object
+      additionalProperties: false
+      required: [source_id, source_revision, source_epoch, state]
+      properties:
+        source_id: { type: string, format: uuid }
+        source_revision: { type: integer }
+        source_epoch: { type: [string, "null"], format: uuid }
+        state: { type: string, enum: [live, source-deleted, inferred-deleted] }
+    SyncRecordRejected:
+      type: object
+      required: [message, errors, entity_type, source_id, reason]
+      properties:
+        message: { type: string }
+        errors: { type: object, additionalProperties: { type: array, items: { type: string } } }
+        entity_type: { type: string }
+        source_id: { type: string, format: uuid }
+        reason: { type: string, enum: [missing_parent, invalid_record] }
+        parent:
+          type: object
+          description: Present only for missing_parent.
+          properties:
+            entity_type: { type: string }
+            source_id: { type: string, format: uuid }
     SyncRecord:
       type: object
       required: [source_id, source_revision]
@@ -72,6 +96,9 @@ components:
             project_source_id, repo_group_source_id, work_item_source_id,
             feature_source_id, repo_source_id. feature_docs records carry
             contents plus an optional SHA-256 content_hash which is verified.
+            projects records may carry local_only (boolean, default false);
+            only with local_only true may remote_repo_url be absent, null or
+            blank.
     SyncSession:
       type: object
       properties:
@@ -135,7 +162,12 @@ components:
         capabilities:
           type: array
           items: { type: string }
-          description: Server capabilities from DEVCRAFT_SYNC_CAPABILITIES. Empty by default; `safe-full-sync` means Full and Reconciliation sessions are safe to run.
+          description: >
+            Built-in capabilities (`local-only-projects`, `sync-inventory`)
+            followed by any from DEVCRAFT_SYNC_CAPABILITIES, without
+            duplicates. `safe-full-sync` is only ever configured; it means
+            Full and Reconciliation sessions are safe to run.
+          example: [local-only-projects, sync-inventory]
     Error:
       type: object
       properties:
@@ -227,6 +259,31 @@ paths:
       parameters: [{ $ref: "#/components/parameters/installationKey" }]
       responses:
         "200": { description: OK., content: { application/json: { schema: { type: object, properties: { data: { type: array, items: { $ref: "#/components/schemas/SyncCursor" } } } } } } }
+  /sync/inventory:
+    get:
+      summary: Source ids Manager holds for one entity type
+      description: >
+        Read-only, no content. Lists every source id that has a row (trashed
+        rows included) for the bound installation, keyset-paginated by source
+        id. A trashed row with no tombstone in its epoch is inferred-deleted.
+        An id that is not listed is created when resent, unless a source
+        tombstone at the same or a higher revision blocks it.
+      parameters:
+        - { $ref: "#/components/parameters/installationKey" }
+        - { name: entity_type, in: query, required: true, schema: { type: string, enum: [projects, repo_groups, repos, work_items, work_item_projects, features, feature_docs, feature_logs] } }
+        - { name: cursor, in: query, required: false, schema: { type: string, format: uuid }, description: The previous page's meta.next_cursor. }
+        - { name: per_page, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 500 } }
+      responses:
+        "200":
+          description: OK.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/SyncInventoryRecord" } }
+                  meta: { type: object, properties: { next_cursor: { type: [string, "null"], format: uuid } } }
+        "422": { description: Unknown entity type or invalid cursor., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /sync/sessions:
     post:
       summary: Open a synchronization session
@@ -246,15 +303,19 @@ paths:
       responses:
         "200": { description: Existing session resumed., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/SyncSession" } } } } } }
         "201": { description: Created., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/SyncSession" } } } } } }
+        "409": { description: "The source epoch is superseded: exactly `This source epoch has been superseded by a newer one for this installation.` Treat as a plain conflict.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /sync/sessions/{sessionId}/batches/{batchNumber}:
     put:
       summary: Upload one batch of records
       description: >
         Idempotent: the same batch number with the same payload_hash is
-        acknowledged without reprocessing; a different payload for an existing
-        batch number is rejected with 409. Batches are applied transactionally.
-        An incremental batch against a different source epoch than the cursor
-        is rejected with 409 (full sync required).
+        acknowledged without reprocessing, unless a server error left it
+        Received, in which case it is processed now; a different payload for
+        an existing batch number is rejected with 409. Batches are applied
+        transactionally. An incremental batch against a different source epoch
+        than the cursor is rejected with 409 and exactly "Source epoch changed
+        for [type]; a full synchronization is required."; a batch under a
+        superseded epoch gets the superseded-epoch 409.
       parameters:
         - { $ref: "#/components/parameters/installationKey" }
         - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -288,14 +349,26 @@ paths:
                   record_count: { type: integer }
                   session: { $ref: "#/components/schemas/SyncSession" }
         "409": { description: Conflicting duplicate batch or epoch mismatch., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
-        "422": { description: Validation failure (missing parent, bad hash, size limits)., content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422":
+          description: >
+            A rejected record (SyncRecordRejected, with entity_type, source_id
+            and reason) or a batch-level validation failure (Error).
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - { $ref: "#/components/schemas/SyncRecordRejected" }
+                  - { $ref: "#/components/schemas/Error" }
   /sync/sessions/{sessionId}/complete:
     post:
       summary: Close a synchronization session
       description: >
-        Completing a Full or Reconciliation session reconciles deletions for the
-        entity types the snapshot covered. The service may report Partial or
-        Failed instead.
+        Deletions are inferred only for a Full or Reconciliation session that
+        completes as Completed with every batch Processed and sends
+        coverage_complete true; then live rows of the entity types it sent,
+        whose source ids it did not receive, are soft deleted. A session
+        reported Completed with a batch that was not Processed is stored as
+        Partial. The service may report Partial or Failed instead.
       parameters:
         - { $ref: "#/components/parameters/installationKey" }
         - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -307,6 +380,12 @@ paths:
               properties:
                 status: { type: [string, "null"], enum: [Completed, Partial, Failed, null] }
                 error_message: { type: [string, "null"] }
+                coverage_complete:
+                  type: boolean
+                  default: false
+                  description: >
+                    The client sent every record it has sent before and still
+                    has. Absent means false; nothing is then inferred deleted.
       responses:
         "200": { description: Session closed., content: { application/json: { schema: { type: object, properties: { data: { $ref: "#/components/schemas/SyncSession" } } } } } }
   /directives/pending:

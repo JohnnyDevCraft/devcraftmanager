@@ -10,9 +10,9 @@ DevCraft Manager exposes a remote MCP server at `POST /mcp`, built with Laravel 
 ## Read tools
 
 - `list_systems` — connected installations with connectivity status.
-- `get_system_status` — one installation: versions, heartbeats, sync timestamps, last sync error.
+- `get_system_status` — one installation: versions, heartbeats, sync timestamps, last sync error, and whether the last sync was partial (`last_sync_partial`, `last_partial_sync_at`, `last_partial_sync_message`) with the `open_rejection_count`. `list_systems` carries the same partial fields.
 - `get_development_summary` — global or per-system counts of active/blocked work and features per workflow status.
-- `list_projects`, `get_project` — projects and their repositories/active-work counts.
+- `list_projects`, `get_project` — projects and their repositories/active-work counts. A local-only project returns `remote_repo_url: null` and `local_only: true`.
 - `get_project_documentation` — one documentation type (`architecture`, `discovery`, `theme`, `design`, `standards`, `model`, `governance`) or all of them.
 - `list_repo_groups`, `list_repositories` — repository groups and working copies.
 - `list_work_items`, `get_work_item` — work items with projects (writes vs reference-only), features, errors and workflow history.

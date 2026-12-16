@@ -103,6 +103,9 @@ abstract class BaseTool extends Tool
             'active_work_count' => $installation->active_work_count,
             'last_heartbeat_at' => $installation->last_heartbeat_at?->toIso8601String(),
             'last_successful_sync_at' => $installation->last_successful_sync_at?->toIso8601String(),
+            'last_partial_sync_at' => $installation->last_partial_sync_at?->toIso8601String(),
+            'last_sync_partial' => $installation->lastSyncWasPartial(),
+            'open_rejection_count' => $installation->openRejectionCount(),
         ];
     }
 
@@ -161,7 +164,8 @@ abstract class BaseTool extends Tool
             'installation_id' => $project->installation_id,
             'name' => $project->name,
             'description' => $project->description,
-            'remote_repo_url' => $project->remote_repo_url,
+            'remote_repo_url' => $project->isLocalOnly() ? null : $project->remote_repo_url,
+            'local_only' => $project->isLocalOnly(),
             'synced_at' => $project->synced_at?->toIso8601String(),
         ];
     }

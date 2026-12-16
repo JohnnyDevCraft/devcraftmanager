@@ -29,6 +29,10 @@ return [
     'sync' => [
         'max_batch_records' => env('DEVCRAFT_SYNC_MAX_BATCH_RECORDS', 500),
         'max_document_bytes' => env('DEVCRAFT_SYNC_MAX_DOCUMENT_BYTES', 5 * 1024 * 1024),
+
+        // An unfinished session with no batch for this many hours is closed as
+        // abandoned when the installation starts another one.
+        'abandoned_session_hours' => 24,
     ],
 
     /*
@@ -40,8 +44,11 @@ return [
     | installations use, published unauthenticated at
     | GET /api/v1/oauth/desktop-client. The client must exist, be public,
     | not revoked and have exactly the redirect below, or the endpoint
-    | answers 404. Capabilities are a comma-separated list; set
-    | "safe-full-sync" only once Full and Reconciliation sessions are safe.
+    | answers 404. Manager always advertises its built-in capabilities
+    | (local-only-projects, sync-inventory); the comma-separated list below
+    | adds to them. Add "safe-full-sync" only after the operator has verified
+    | the deployed Manager: it lets clients run Full and Reconciliation
+    | sessions.
     |
     */
 

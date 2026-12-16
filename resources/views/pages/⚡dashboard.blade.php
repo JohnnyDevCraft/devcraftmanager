@@ -81,9 +81,14 @@ new #[Title('Dashboard')] class extends Component {
                             <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
                                 <span>{{ __('Active work: :count', ['count' => $installation->active_work_count ?? 0]) }}</span>
                                 <span>
-                                    {{ $installation->last_successful_sync_at
-                                        ? __('Synced :time', ['time' => $installation->last_successful_sync_at->diffForHumans()])
-                                        : __('Never synchronized') }}
+                                    @if ($installation->lastSyncWasPartial())
+                                        {{ __('Partial sync :time', ['time' => $installation->last_partial_sync_at->diffForHumans()]) }}
+                                        &middot; {{ trans_choice('{0} no open rejections|{1} :count open rejection|[2,*] :count open rejections', $installation->openRejectionCount(), ['count' => $installation->openRejectionCount()]) }}
+                                    @elseif ($installation->last_successful_sync_at)
+                                        {{ __('Synced :time', ['time' => $installation->last_successful_sync_at->diffForHumans()]) }}
+                                    @else
+                                        {{ __('Never synchronized') }}
+                                    @endif
                                 </span>
                             </div>
                         </a>
