@@ -187,22 +187,28 @@ class SyncService
 
         try {
             DB::transaction(function () use ($session, $installation, $batch, $applier, $records): void {
+                $lockedSession = $this->lockSession($session);
+
+                if ($lockedSession->isFinished()) {
+                    throw new SyncConflictException('The synchronization session has already finished.');
+                }
+
                 $locked = SyncBatch::query()->whereKey($batch->id)->lockForUpdate()->firstOrFail();
 
                 if ($locked->status !== SyncBatchStatus::Received) {
                     return;
                 }
 
-                $counts = $this->applyRecords($session, $installation, $batch->entity_type, $applier, $records);
+                $counts = $this->applyRecords($lockedSession, $installation, $batch->entity_type, $applier, $records);
 
                 $locked->forceFill(['status' => SyncBatchStatus::Processed, 'processed_at' => now()])->save();
 
-                $session->forceFill([
+                $lockedSession->forceFill([
                     'status' => SyncSessionStatus::Processing,
-                    'records_received' => $session->records_received + count($records),
-                    'records_created' => $session->records_created + $counts['created'],
-                    'records_updated' => $session->records_updated + $counts['updated'],
-                    'records_deleted' => $session->records_deleted + $counts['deleted'],
+                    'records_received' => $lockedSession->records_received + count($records),
+                    'records_created' => $lockedSession->records_created + $counts['created'],
+                    'records_updated' => $lockedSession->records_updated + $counts['updated'],
+                    'records_deleted' => $lockedSession->records_deleted + $counts['deleted'],
                 ])->save();
             });
         } catch (ValidationException $exception) {
@@ -226,6 +232,10 @@ class SyncService
      * Close a session. Deletions are inferred only after a Full or
      * Reconciliation session that completed with every batch processed and
      * that the client declared complete (see SessionReconciler).
+     *
+     * The session row is locked and re-read first, so overlapping complete
+     * requests are serialized: only the first one closes the session, and a
+     * later one never infers deletions from the membership the first purged.
      */
     public function completeSession(SyncSession $session, ?SyncSessionStatus $reported = null, bool $coverageComplete = false): SyncSession
     {
@@ -233,11 +243,18 @@ class SyncService
             return $session;
         }
 
-        $status = $this->effectiveStatus($session, $reported ?? SyncSessionStatus::Completed);
         $installation = $session->installation;
-        $session->forceFill(['coverage_complete' => $coverageComplete])->save();
 
-        DB::transaction(function () use ($session, $status, $installation): void {
+        DB::transaction(function () use ($session, $reported, $coverageComplete, $installation): void {
+            $session = $this->lockSession($session);
+
+            if ($session->isFinished()) {
+                return;
+            }
+
+            $status = $this->effectiveStatus($session, $reported ?? SyncSessionStatus::Completed);
+            $session->forceFill(['coverage_complete' => $coverageComplete])->save();
+
             if ($this->reconciler->mayInferDeletions($session, $status)) {
                 $session->records_deleted += $this->reconciler->inferDeletions($session);
             }
@@ -267,6 +284,15 @@ class SyncService
         });
 
         return $session->refresh();
+    }
+
+    /**
+     * Re-read a session under a row lock, so work that depends on whether it
+     * is finished is serialized with completing it.
+     */
+    protected function lockSession(SyncSession $session): SyncSession
+    {
+        return SyncSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
     }
 
     /**

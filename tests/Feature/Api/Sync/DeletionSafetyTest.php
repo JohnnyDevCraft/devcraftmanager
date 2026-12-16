@@ -3,6 +3,7 @@
 use App\Enums\SyncBatchStatus;
 use App\Enums\SyncSessionStatus;
 use App\Enums\TombstoneOrigin;
+use App\Exceptions\SyncConflictException;
 use App\Models\Installation;
 use App\Models\Project;
 use App\Models\SyncBatch;
@@ -11,6 +12,7 @@ use App\Models\SyncSession;
 use App\Models\SyncSessionRecord;
 use App\Models\SyncTombstone;
 use App\Models\WorkItem;
+use App\Services\Sync\SyncService;
 use Illuminate\Support\Str;
 use Tests\Support\FakeDevCraftInstallation as Fake;
 
@@ -372,4 +374,47 @@ test('a repeated client request id keeps returning its session after its epoch i
     $fake->fullSync(['projects' => [$fake->record((string) Str::uuid(), Fake::projectData(), revision: 1)]]);
 
     $fake->startSession('Incremental', $requestId, $oldEpoch)->assertOk()->assertJsonPath('data.id', $original);
+});
+
+test('a second complete of the same declared-complete full session deletes nothing', function () {
+    $fake = Fake::registered($this);
+    [$a, $b] = seedTwoProjects($fake, $this);
+
+    $sessionId = $fake->startSession('Full')->json('data.id');
+    $fake->sendBatch($sessionId, 1, 'projects', [
+        $fake->record($a, Fake::projectData(['name' => 'A']), revision: 1),
+        $fake->record($b, Fake::projectData(['name' => 'B']), revision: 1),
+    ])->assertSuccessful();
+
+    // Two overlapping complete requests each loaded the session before either finished it.
+    $first = SyncSession::findOrFail($sessionId);
+    $second = SyncSession::findOrFail($sessionId);
+
+    app(SyncService::class)->completeSession($first, null, true);
+    $result = app(SyncService::class)->completeSession($second, null, true);
+
+    expect(Project::count())->toBe(2)
+        ->and(Project::onlyTrashed()->count())->toBe(0)
+        ->and(SyncTombstone::count())->toBe(0)
+        ->and($result->status)->toBe(SyncSessionStatus::Completed)
+        ->and($result->records_deleted)->toBe(0);
+});
+
+test('a batch that reaches a session after it finished is refused and leaves no membership', function () {
+    $fake = Fake::registered($this);
+    [$a] = seedTwoProjects($fake, $this);
+
+    $sessionId = $fake->startSession('Full')->json('data.id');
+    $stale = SyncSession::findOrFail($sessionId);
+
+    $fake->finishSession($sessionId, coverageComplete: true)->assertSuccessful();
+
+    $records = [$fake->record($a, Fake::projectData(['name' => 'Late']), revision: 2)];
+
+    expect(fn () => app(SyncService::class)->applyBatch($stale, 1, 'projects', Fake::hashRecords($records), $records))
+        ->toThrow(SyncConflictException::class);
+
+    expect(SyncSessionRecord::query()->where('sync_session_id', $sessionId)->count())->toBe(0)
+        ->and(SyncSession::findOrFail($sessionId)->status)->toBe(SyncSessionStatus::Completed)
+        ->and(Project::query()->where('source_id', $a)->value('name'))->toBe('A');
 });
